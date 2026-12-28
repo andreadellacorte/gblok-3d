@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1c1a17">
+<title>G Blok</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="preload" href="fonts/lilita-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<canvas id="view" tabindex="0"></canvas>
+
+<div id="overlay">
+  <div class="card">
+    <h1>G Blok</h1>
+    <p class="sub">A house to walk around. Step one: just you, no one else yet.</p>
+    <div class="controls">
+      <div><b>Desktop</b><span>You see yourself from behind; the <em>My eyes</em> button switches to first person. Click the view to look around with the mouse. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys walk (left and right arrows turn), <kbd>Shift</kbd> walks faster, <kbd>M</kbd> opens the menu, <kbd>Esc</kbd> gives the mouse back.</span></div>
+      <div><b>Phone or tablet</b><span>Drag on the right of the screen to turn the camera. Use the round stick on the left to walk, the Run button to go faster.</span></div>
+    </div>
+    <button id="enter" disabled>Loading…</button>
+  </div>
+</div>
+
+<button id="menuBtn" class="hud" aria-label="Menu">Menu</button>
+<button id="viewBtn" class="hud" aria-label="Camera">My eyes</button>
+<button id="timeBtn" class="hud" aria-label="Time of day">Day</button>
+<div id="menu" class="hidden"><div class="card small"><h2>Go to</h2><div id="spots"></div><div id="quality"></div><button id="closeMenu">Close</button></div></div>
+<div id="hint" class="hud hidden">Click to look around</div>
+<div id="touch" class="hidden">
+  <div id="stick"><div id="knob"></div></div>
+  <button id="run">Run</button>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
