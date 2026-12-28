@@ -42,3 +42,81 @@ button:disabled { opacity: .7; cursor: default; }
 @media (max-height: 520px) { .card { padding: 14px; box-shadow: 5px 6px 0 var(--ink); } .controls { font-size: 13px; gap: 6px; } h1 { font-size: 28px; } }
 @media (max-width: 480px) { #viewBtn { right: 84px; font-size: 14px; padding: 6px 10px; } #menuBtn { font-size: 14px; padding: 6px 10px; } }
 #timeBtn { top: max(54px, calc(env(safe-area-inset-top) + 42px)); right: 12px; background: var(--yellow); transform: rotate(1deg); }
+
+/* feedback notes */
+#notesBtn { top: max(54px, calc(env(safe-area-inset-top) + 42px)); right: 96px; background: var(--red); color: var(--paper); -webkit-text-stroke: 1px var(--ink); paint-order: stroke fill; transform: rotate(-1deg); }
+#notesBtn.on { background: var(--yellow); color: var(--ink); -webkit-text-stroke: 0; }
+#notesListBtn { top: max(96px, calc(env(safe-area-inset-top) + 84px)); right: 12px; transform: rotate(1.2deg); }
+#notesCount:not(:empty) { display: inline-block; min-width: 1.4em; margin-left: 4px; padding: 0 4px; border-radius: 9px; background: var(--red); color: var(--paper); font-size: 13px; text-align: center; }
+#view.aiming { cursor: crosshair; }
+#noteBar { left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; border: 3px solid var(--ink); border-radius: 6px; box-shadow: 4px 4px 0 var(--ink); max-width: calc(100vw - 24px); font-size: 15px; }
+#noteBar button { padding: 4px 12px; font-size: 14px; box-shadow: 2px 2px 0 var(--ink); background: #fff; }
+#noteBar.warn { background: var(--yellow); }
+#noteForm { position: fixed; z-index: 12; width: min(340px, calc(100vw - 16px)); background: var(--paper); border: 3px solid var(--ink); border-radius: 6px; box-shadow: 5px 5px 0 var(--ink); padding: 10px; display: grid; gap: 8px; }
+#noteForm small, .note small { font-family: system-ui, sans-serif; font-size: 12px; opacity: .75; letter-spacing: 0; }
+#noteText { width: 100%; font: 15px/1.35 system-ui, sans-serif; border: 2px solid var(--ink); border-radius: 4px; padding: 6px 8px; resize: vertical; background: #fff; color: var(--ink); }
+.nacts { display: flex; gap: 8px; flex-wrap: wrap; }
+.nacts button { padding: 5px 12px; font-size: 14px; box-shadow: 2px 2px 0 var(--ink); }
+#noteCancel, .note .nacts button { background: #fff; }
+#noteDelete { background: var(--red); color: var(--paper); margin-left: auto; }
+#notePins { position: fixed; inset: 0; pointer-events: none; z-index: 4; overflow: hidden; }
+.pin { position: absolute; left: 0; top: 0; pointer-events: auto; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 14px 14px 14px 2px; background: var(--red); color: var(--paper); border: 3px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); font-size: 14px; line-height: 20px; transition: none; }
+.pin:hover:not(:disabled) { transform: none; box-shadow: 2px 2px 0 var(--ink); }
+.pin.behind { opacity: .4; }
+#notesPanel { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 11; background: rgba(40, 90, 105, .55); }
+.card.notes { max-width: 520px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; }
+#notesList { overflow: auto; display: grid; gap: 10px; margin-bottom: 12px; min-height: 0; }
+.note { background: #fff; border: 2px solid var(--ink); border-radius: 5px; padding: 8px 10px; display: grid; gap: 4px; }
+.nhead { display: flex; gap: 8px; align-items: baseline; font-family: system-ui, sans-serif; font-size: 15px; }
+.nhead b { font-family: "Lilita One", system-ui, sans-serif; font-weight: 400; background: var(--red); color: var(--paper); border-radius: 9px; padding: 0 7px; }
+.nhead span { white-space: pre-wrap; }
+.empty { font-size: 15px; }
+.nexport { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.nexport button { padding: 7px 6px; font-size: 14px; }
+#notesCopy { background: var(--blue); color: var(--paper); -webkit-text-stroke: 1px var(--ink); paint-order: stroke fill; }
+#notesClear { background: #fff; }
+#notesClose { width: 100%; background: var(--paper); }
+@media (max-width: 480px) { #notesBtn { right: 84px; font-size: 14px; padding: 6px 10px; } #notesListBtn { font-size: 14px; padding: 6px 10px; } }
+
+/* notes: thumb-sized controls (44 px), a bar that leaves the walking stick free, a form that stays above the keyboard */
+#noteBar { flex-wrap: wrap; }
+#noteBar .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+#noteBar .tc { display: none; }
+#noteBar button, .nacts button, .nexport button, #notesClose { min-height: 44px; min-width: 44px; }
+#noteText { font-size: 16px; }
+#noteWhere { overflow-wrap: anywhere; max-height: 5.6em; overflow: auto; }
+#notesFallback { display: grid; gap: 4px; margin-bottom: 10px; }
+#notesFallback small, #notesBuild { font-family: system-ui, sans-serif; font-size: 12px; opacity: .75; letter-spacing: 0; }
+#notesFallbackText { width: 100%; height: 110px; font: 13px/1.3 ui-monospace, monospace; border: 2px solid var(--ink); border-radius: 4px; background: #fff; color: var(--ink); padding: 6px; }
+#notesBuild { display: block; margin-bottom: 8px; }
+.card.notes { max-height: calc(100dvh - 32px); }
+#noteForm { max-height: calc(100dvh - 16px); overflow: auto; }
+#noteForm.docked { left: 8px; right: 8px; width: auto; }
+.pin::after { content: ''; position: absolute; inset: -9px; }
+@media (pointer: coarse) {
+  .hud { min-height: 44px; }
+  #menuBtn, #viewBtn { top: max(12px, env(safe-area-inset-top)); }
+  #timeBtn, #notesBtn { top: calc(max(12px, env(safe-area-inset-top)) + 50px); }
+  #notesListBtn { top: calc(max(12px, env(safe-area-inset-top)) + 100px); }
+  #run { min-height: 44px; min-width: 64px; }
+  .pin { min-width: 36px; height: 36px; font-size: 16px; line-height: 26px; }
+}
+@media (pointer: coarse), (max-width: 700px) {
+  #noteBar .kb { display: none; }
+  #noteBar .tc { display: inline; }
+  #noteBar { left: auto; right: 12px; bottom: max(14px, env(safe-area-inset-bottom)); transform: none; flex-direction: column; align-items: stretch; max-width: min(340px, calc(100vw - 190px)); }
+  #noteBar .btns button { flex: 1 1 auto; }
+}
+@media (max-height: 520px) {
+  .card.notes { padding: 10px 14px; }
+  .card.notes h2 { margin-bottom: 6px; font-size: 22px; }
+  .nexport { grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 6px; }
+  .nexport button { font-size: 12px; padding: 4px 2px; }
+  #notesFallbackText { height: 60px; }
+  #notesPanel.copying #notesList { display: none; }
+  #notesPanel.copying #notesFallbackText { height: 120px; }
+  .card.notes { max-width: 640px; }
+  #noteText { height: 56px; }
+  #noteWhere { max-height: 2.8em; }
+  #noteForm { padding: 8px; gap: 6px; }
+}

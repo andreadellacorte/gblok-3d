@@ -24,7 +24,8 @@ export function createInput(canvas) {
 
   // mouse look: pointer lock when available, drag otherwise
   document.addEventListener('pointerlockchange', () => { st.locked = document.pointerLockElement === canvas; st.onLock && st.onLock(st.locked); });
-  canvas.addEventListener('click', () => { if (!isTouch && !st.locked && st.enabled) canvas.requestPointerLock && canvas.requestPointerLock(); });
+  // while leaving notes (st.aim) a click places a note instead of taking the mouse
+  canvas.addEventListener('click', () => { if (!isTouch && !st.locked && st.enabled && !st.aim) canvas.requestPointerLock && canvas.requestPointerLock(); });
   addEventListener('mousemove', (e) => { if (st.locked) look(e.movementX, e.movementY, 0.0022); });
   let drag = null;
   canvas.addEventListener('mousedown', (e) => { if (!st.locked && !isTouch && st.enabled) drag = { x: e.clientX, y: e.clientY }; });

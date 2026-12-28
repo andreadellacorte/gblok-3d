@@ -4,7 +4,7 @@
 //   y      height of the feet; the eye is `eye` metres above it
 //   facing the way the body points (radians, same convention as yaw); speed in m/s for the walk cycle
 //   yaw    0 looks north (-z), +PI/2 looks west; pitch > 0 looks up
-export const player = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vy: 0, eye: 1.65, speed: 0, vx: 0, vz: 0, facing: 0 };
+export const player = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vy: 0, eye: 1.6, speed: 0, vx: 0, vz: 0, facing: 0 };
 
 // What a network layer would send about us (plain numbers, small).
 export function snapshot() {

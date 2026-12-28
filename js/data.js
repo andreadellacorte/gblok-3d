@@ -27,7 +27,7 @@ export const LEVELS = {
   groundBelowFloor: 0.02, // threshold between floor and outside paving [E]
 };
 
-export const PLAYER = { eye: 1.65, radius: 0.25, step: 0.45, walk: 1.7, run: 3.6, height: 1.75 };
+export const PLAYER = { eye: 1.6, radius: 0.21, step: 0.45, walk: 1.7, run: 3.6, height: 1.75 };
 
 // ---------------------------------------------------------------------------------------------
 // Walls. rect = [x0, y0, x1, y1] in plan cm. z0/z1 in metres. mat = material name.

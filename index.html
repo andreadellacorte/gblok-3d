@@ -16,7 +16,7 @@
     <h1>G Blok</h1>
     <p class="sub">A house to walk around. Step one: just you, no one else yet.</p>
     <div class="controls">
-      <div><b>Desktop</b><span>You see yourself from behind; the <em>My eyes</em> button switches to first person. Click the view to look around with the mouse. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys walk (left and right arrows turn), <kbd>Shift</kbd> walks faster, <kbd>M</kbd> opens the menu, <kbd>Esc</kbd> gives the mouse back.</span></div>
+      <div><b>Desktop</b><span>You see yourself from behind; the <em>My eyes</em> button switches to first person. Click the view to look around with the mouse. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys walk (left and right arrows turn), <kbd>Shift</kbd> walks faster, <kbd>M</kbd> opens the menu, <kbd>N</kbd> leaves a note on whatever you click, <kbd>Esc</kbd> gives the mouse back.</span></div>
       <div><b>Phone or tablet</b><span>Drag on the right of the screen to turn the camera. Use the round stick on the left to walk, the Run button to go faster.</span></div>
     </div>
     <button id="enter" disabled>Loading…</button>
@@ -26,6 +26,12 @@
 <button id="menuBtn" class="hud" aria-label="Menu">Menu</button>
 <button id="viewBtn" class="hud" aria-label="Camera">My eyes</button>
 <button id="timeBtn" class="hud" aria-label="Time of day">Day</button>
+<button id="notesBtn" class="hud" aria-label="Leave a note">Note</button>
+<button id="notesListBtn" class="hud" aria-label="Notes">Notes <span id="notesCount"></span></button>
+<div id="notePins"></div>
+<div id="noteBar" class="hud hidden"><span class="msg"><span class="kb">Click on anything to leave a note about it. Drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk, <kbd>N</kbd> or <kbd>Esc</kbd> to stop.</span><span class="tc">Tap anything to leave a note about it. Drag to look around.</span></span><span class="btns"><button id="noteBarView">Whole view</button><button id="noteBarList">List</button><button id="noteBarDone">Done</button></span></div>
+<div id="noteForm" class="hidden"><small id="noteWhere"></small><textarea id="noteText" rows="3" placeholder="What is wrong or different here?" enterkeyhint="done" autocapitalize="sentences"></textarea><div class="nacts"><button id="noteSave">Save</button><button id="noteCancel">Cancel</button><button id="noteDelete" class="hidden">Delete</button></div></div>
+<div id="notesPanel" class="hidden"><div class="card small notes"><h2>Notes</h2><div id="notesList"></div><div class="nexport"><button id="notesCopy">Copy for Claude</button><button id="notesMd">Download .md</button><button id="notesJson">Download .json</button><button id="notesClear">Delete all</button></div><div id="notesFallback" class="hidden"><small>Copying was not allowed here. The text is selected: use Copy from the menu that appears when you press and hold it, then paste it to Claude.</small><textarea id="notesFallbackText" readonly></textarea></div><small id="notesBuild"></small><button id="notesClose">Close</button></div></div>
 <div id="menu" class="hidden"><div class="card small"><h2>Go to</h2><div id="spots"></div><div id="quality"></div><button id="closeMenu">Close</button></div></div>
 <div id="hint" class="hud hidden">Click to look around</div>
 <div id="touch" class="hidden">

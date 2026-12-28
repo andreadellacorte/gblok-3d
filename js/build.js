@@ -22,6 +22,11 @@ function gradientMap() { // 8 texels: away from the sun = dark, a narrow middle 
 }
 const ids = new Map();
 export const idOf = (key) => { if (!ids.has(key)) ids.set(key, ids.size + 1); return ids.get(key); };
+export const nameOfId = (id) => { for (const [k, v] of ids) if (v === id) return k; return null; };
+// element tags ('wall:nw-south-w', 'furn:0|cushions', see layout.js): each merged vertex carries the number of the element it came from
+const tagIds = new Map(), tagList = [''];
+const tagId = (t) => { if (!t) return 0; let i = tagIds.get(t); if (!i) { i = tagList.length; tagList.push(t); tagIds.set(t, i); } return i; };
+export const tagOfId = (i) => tagList[i] || '';
 
 export function createMaterials(renderer, quality) {
   const tex = makeTextures(renderer, quality);
@@ -56,11 +61,12 @@ export function createMaterials(renderer, quality) {
 // merging, with baked ambient occlusion in vertex colours
 // ---------------------------------------------------------------------------------------------
 class Batches {
-  constructor() { this.m = new Map(); }
+  constructor() { this.m = new Map(); this.tag = ''; }
   get(key, cast) {
     const k = key + (cast ? '|c' : '|n');
     let b = this.m.get(k);
-    if (!b) { b = { key, cast, pos: [], nor: [], uv: [], col: [], idx: [] }; this.m.set(k, b); }
+    if (!b) { b = { key, cast, pos: [], nor: [], uv: [], col: [], idx: [], marks: [], last: null }; this.m.set(k, b); }
+    if (b.last !== this.tag) { b.marks.push(b.pos.length / 3, tagId(this.tag)); b.last = this.tag; }   // vertices added from here on belong to this.tag
     return b;
   }
 }
@@ -348,10 +354,10 @@ function buildTerrain(mats) {
   g.setIndex(idx); g.computeVertexNormals();
   setId(g, idOf('hill'));
   const m = new THREE.Mesh(g, mats.toon({ map: mats.tex.hill.map, noAO: true }));
-  m.receiveShadow = true;
+  m.receiveShadow = true; m.userData.tag = 'terrain|hillside';
   // steep ground is bare rock: its own texture, same vertices
   const g2 = g.clone(); g2.setIndex(ridx); setId(g2, idOf('cliff'));
-  const m2 = new THREE.Mesh(g2, mats.toon({ map: mats.tex.cliff.map, noAO: true })); m2.receiveShadow = true;
+  const m2 = new THREE.Mesh(g2, mats.toon({ map: mats.tex.cliff.map, noAO: true })); m2.receiveShadow = true; m2.userData.tag = 'terrain|rock face';
   const grp = new THREE.Group(); grp.add(m, m2); grp.receiveShadow = true;
   return grp;
 }
@@ -372,7 +378,7 @@ function plotGround(mats) {
   g.computeVertexNormals();
   setId(g, idOf('grass'));
   const m = new THREE.Mesh(g, mats.get('grass'));
-  m.receiveShadow = true; return m;
+  m.receiveShadow = true; m.userData.tag = 'lawn'; return m;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -394,8 +400,9 @@ function neighbourhood(bt) {
   const blob = (x, y, z, r, c) => addGeom(bt, 'c:' + c, true, ico, new THREE.Matrix4().makeTranslation(x, y, z).scale(new THREE.Vector3(r, r * 0.85, r)));
 
   // --- the plots: a slab of lawn on rubble sides, down to well below the ground around it
-  for (const p of S.neighbourPlots()) bx(p.x0, p.x1, p.level - 7, p.level, p.z0, p.z1, { s: 'rubble', t: 'grass', b: 'rubble' }, false);
+  for (const p of S.neighbourPlots()) { bt.tag = `plot:${p.row},${p.col}`; bx(p.x0, p.x1, p.level - 7, p.level, p.z0, p.z1, { s: 'rubble', t: 'grass', b: 'rubble' }, false); }
   // --- retaining walls (stepped in 3 m pieces so they follow the slope of the road)
+  bt.tag = 'roadwall';
   const seg = (a, b, n) => { const out = []; const k = Math.max(1, Math.ceil((b - a) / n)); for (let i = 0; i < k; i++) out.push([a + (b - a) * i / k, a + (b - a) * (i + 1) / k]); return out; };
   for (const [xa, xb] of seg(R.xA, R.xB1 + 1, 3)) { const xm = (xa + xb) / 2, r = S.hA(xm), pad = xm < S.COLS[2].x0 ? 0 : -0.8; bx(xa, xb, r - 0.4, pad + 0.45, R.zN - 0.5, R.zN, WALL); }                     // north side of the road
   for (const [xa, xb] of seg(8.51, R.xB0 - 0.5, 3)) { const xm = (xa + xb) / 2, r = xm < R.xA ? -3.4 : S.hA(xm), top = r + 1.4 - (xm < R.xA ? 0 : 0.4); bx(xa, xb, lv(1, colAt(xm)) - 0.3, top, xm < R.xA ? 12.9 : R.zS, R.zS + 1, WALL); }  // south side
@@ -409,24 +416,30 @@ function neighbourhood(bt) {
   for (let ci = 0; ci < 3; ci++) bx(S.COLS[ci].x0, S.COLS[ci].x1, lv(2, ci) - 0.5, lv(1, ci) + 0.45, 34.7, 35.7, WALL);                                          // between the middle and bottom row
   bx(S.COLS[0].x0, 2.5, lv(1, 0) - 0.3, 0.0, 12.7, 13.7, WALL); bx(2.5, 8.5, lv(1, 0) - 0.3, -0.35, 12.7, 13.7, WALL);                                             // under our garden's south edge
   // the lane markings on the main road
+  bt.tag = 'lanes';
   for (let x = R.xC0 + 2; x < R.xC1 - 2; x += 4) addBox(bt, { cx: x, cy: S.hC + 0.03, cz: (R.zC0 + R.zC1) / 2, sx: 2, sy: 0.04, sz: 0.15, ry: 0, mat: 'c:#e9e6da', cast: false }, null, 'medium');
 
   // --- the houses
   for (const p of S.neighbourPlots()) {
     const y = p.level, z1 = p.z1, X = (l) => p.x0 + l, Z = (l) => z1 - l;
-    const stone = (p.row + p.col) % 2 === 1, B2 = stone ? STONE : REND, B1 = stone ? REND : STONE;
+    const stone = (p.row + p.col) % 2 === 1, B2 = stone ? STONE : REND, B1 = stone ? REND : STONE, hb = `house:${p.row},${p.col}|`;
     // pool, deck, front lawn details
+    bt.tag = hb + 'pool';
     bx(X(0.2), X(2.32), y - 0.35, y + 0.18, Z(4.2), Z(0.2), { s: 'coping', t: 'coping', b: 'coping' }); bx(X(0.45), X(2.07), y - 0.4, y + 0.1, Z(3.95), Z(0.45), 'c:#3fb3c0', false);
+    bt.tag = hb + 'pool deck';
     bx(X(0), X(2.32), y, y + 0.08, Z(16.65), Z(4.4), 'deck', false);
+    bt.tag = hb + 'parking pad and cars';
     bx(X(3.4), X(8.0), y, y + 0.03, Z(2.8), Z(0.3), 'c:#b8b1a0', false);                                                             // parking pad
     const cc = ['#d9dcdf', '#3d4a5a', '#8b2f2f', '#c9c3b2'][(p.row * 3 + p.col) % 4];
     bx(X(3.7), X(7.7), y + 0.3, y + 0.85, Z(2.5), Z(0.7), { c: cc }); bx(X(4.5), X(6.8), y + 0.85, y + 1.3, Z(2.4), Z(0.8), 'c:#4a5e6c', false);
     if ((p.row + p.col) % 3 === 0) { bx(X(3.7), X(6.5), y + 0.3, y + 0.8, Z(5.2), Z(3.4), { c: '#b8bcc2' }); bx(X(4.3), X(5.9), y + 0.8, y + 1.2, Z(5.1), Z(3.5), 'c:#4a5e6c', false); }
     // bedroom wing at the north-west corner, with its pergola
+    bt.tag = hb + 'bedroom wing';
     bx(X(0.32), X(2.32), y, y + 3.3, Z(20.35), Z(16.65), B1); bx(X(0.2), X(2.5), y + 3.3, y + 3.5, Z(20.5), Z(16.5), { s: 'render', t: 'roofgrey', b: 'render' });
     bx(X(0.5), X(2.1), y + 0.2, y + 2.6, Z(16.65) - 0.03, Z(16.65) + 0.02 - 0.05, 'c:#5d7f8c', false);
     for (let k = 0; k < 6; k++) bx(X(0.2 + k * 0.45), X(0.2 + k * 0.45 + 0.14), y + 3.05, y + 3.25, Z(16.6), Z(14.8), 'timber', false);
     // living wing: render, big glazed front, gabled roof running back, slatted pergola in front
+    bt.tag = hb + 'living wing';
     const a = X(8.14), b = X(13.44), zs = Z(1.76), zn = Z(12.21), xm = (a + b) / 2, eave = y + 3.5, ridge = y + 5.7;
     bx(a, b, y, y + 3.5, zn, zs, B2);
     bx(a + 0.7, b - 0.7, y + 0.1, y + 2.7, zs - 0.03, zs + 0.03, 'c:#5d7f8c', false); bx(xm - 0.04, xm + 0.04, y + 0.1, y + 2.7, zs - 0.05, zs + 0.05, 'frame', false);
@@ -436,12 +449,14 @@ function neighbourhood(bt) {
     for (let k = 0; k < 8; k++) bx(X(8.3 + k * 0.65), X(8.3 + k * 0.65 + 0.1), y + 3.1, y + 3.25, Z(1.76) + 1.6, Z(1.76), { c: '#8a5c3a' }, false);
     for (const lx of [8.2, 13.3]) bx(X(lx - 0.07), X(lx + 0.07), y, y + 3.1, Z(1.76) + 1.55, Z(1.76) + 1.7, { c: '#8a5c3a' }, false);
     // link and the tower with its taller front block
+    bt.tag = hb + 'tower';
     bx(X(13.44), X(14.69), y, y + 3.3, Z(8.0), Z(4.0), B1);
     bx(X(14.69), X(21.74), y, y + 6.6, Z(9.0), Z(2.51), B1); bx(X(14.55), X(21.9), y + 6.6, y + 6.85, Z(9.15), Z(2.35), { s: 'render', t: 'coping', b: 'render' });
     bx(X(14.69), X(21.74), y, y + 3.4, Z(15.66), Z(9.0), B2); bx(X(14.55), X(21.9), y + 3.4, y + 3.6, Z(15.8), Z(9.0), { s: 'render', t: 'roofgrey', b: 'render' });
     for (const lx of [15.4, 18.6]) { bx(X(lx), X(lx + 1.7), y + 0.2, y + 2.7, Z(2.51) - 0.03, Z(2.51) + 0.03, 'c:#5d7f8c', false); bx(X(lx), X(lx + 1.7), y + 3.6, y + 6.0, Z(2.51) - 0.03, Z(2.51) + 0.03, 'c:#5d7f8c', false); }
     bx(X(15.2), X(21.4), y + 3.4, y + 3.55, Z(2.51) + 1.2, Z(2.51), { c: '#8a5c3a' }, false);                                                                     // first-floor balcony slab
     // garden greenery
+    bt.tag = hb + 'garden bushes';
     for (const [lx, ly, r, c] of [[5.0, 5.8, 0.9, '#4f7e55'], [12.5, 0.7, 0.55, '#5b8a4c'], [3.0, 7.5, 1.1, '#4f7e55'], [9.0, 14.5, 1.3, '#6f8f5a'], [18.0, 16.8, 1.4, '#4f7e55']]) blob(X(lx), y + r * 0.8, Z(ly), r, c);
   }
 }
@@ -461,7 +476,7 @@ function buildRoads(mats) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(pos.length).fill(1), 3));
   g.setIndex(idx); g.computeVertexNormals(); setId(g, idOf('road'));
-  const m = new THREE.Mesh(g, mats.get('asphalt')); m.receiveShadow = true; return m;
+  const m = new THREE.Mesh(g, mats.get('asphalt')); m.receiveShadow = true; m.userData.tag = 'road'; return m;
 }
 
 export function buildScene({ layout, renderer, quality = 'high', shadowSize = 2048 }) {
@@ -471,10 +486,11 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
   const bt = new Batches(); const villageLights = [];
 
   const ao = makeAO(layout.boxes, quality);
-  for (const b of layout.boxes) { if (b.bev) addBevelBox(bt, b, ao); else addBox(bt, b, ao, quality); }
-  for (const b of layout.glass) addBox(bt, { ...b, mat: 'glass', cast: false }, null, 'medium');
+  for (const b of layout.boxes) { bt.tag = b.tag; if (b.bev) addBevelBox(bt, b, ao); else addBox(bt, b, ao, quality); }
+  for (const b of layout.glass) { bt.tag = b.tag; addBox(bt, { ...b, mat: 'glass', cast: false }, null, 'medium'); }
   const sphere = new THREE.IcosahedronGeometry(1, 1);
   for (const p of layout.prims) {
+    bt.tag = p.tag;
     if (p.kind === 'gable') addGable(bt, p);
     else if (p.kind === 'cyl') {
       const g = new THREE.CylinderGeometry(p.r, p.r, p.h, p.seg || 10);
@@ -497,12 +513,13 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
       addGeom(bt, p.mat, true, sphere, new THREE.Matrix4().makeTranslation(p.x, p.y, p.z).scale(new THREE.Vector3(p.r, p.r * (p.squash || 0.8), p.r)));
     }
   }
-  for (const p of layout.prims) if (p.kind === 'beam') addBeam(bt, p);
-  for (const p of layout.prims) { if (p.kind === 'leafcurve') addLeafCurve(bt, p); else if (p.kind === 'leafcard') addLeafCard(bt, p); }
+  for (const p of layout.prims) if (p.kind === 'beam') { bt.tag = p.tag; addBeam(bt, p); }
+  for (const p of layout.prims) { bt.tag = p.tag; if (p.kind === 'leafcurve') addLeafCurve(bt, p); else if (p.kind === 'leafcard') addLeafCard(bt, p); }
   villas(bt);
   neighbourhood(bt);
   backdrop(bt);
   scenery(bt);
+  bt.tag = '';
 
   const nightGlass = [];
   const staticGroup = new THREE.Group(); scene.add(staticGroup);
@@ -514,6 +531,9 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
     g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
     g.setIndex(b.pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(b.idx, 1) : new THREE.Uint16BufferAttribute(b.idx, 1));
     setId(g, idOf(b.key));
+    { const n = b.pos.length / 3, e = new Uint16Array(n); b.marks.push(n, 0);
+      for (let k = 0; k < b.marks.length - 2; k += 2) e.fill(b.marks[k + 1], b.marks[k], b.marks[k + 2]);
+      g.setAttribute('eid', new THREE.Uint16BufferAttribute(e, 1)); }
     const mesh = new THREE.Mesh(g, mats.get(b.key));
     mesh.castShadow = b.cast && b.key !== 'glass'; mesh.receiveShadow = b.key !== 'glass';
     if (b.key === 'glass' || b.key === 'curtain' || b.key === 'glassnight') { mesh.renderOrder = 5; mesh.layers.set(1); }
@@ -526,19 +546,19 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
   const water = new THREE.Mesh(setId(new THREE.PlaneGeometry(wp.x1 - wp.x0, wp.z1 - wp.z0), idOf('water')), mats.get('water'));
   water.rotation.x = -Math.PI / 2; water.position.set((wp.x0 + wp.x1) / 2, wp.y, (wp.z0 + wp.z1) / 2);
   water.material.map.repeat.set((wp.x1 - wp.x0) / 4, (wp.z1 - wp.z0) / 4);
-  water.renderOrder = 2; scene.add(water);
+  water.renderOrder = 2; water.userData.tag = 'pool:water'; scene.add(water);
 
   scene.add(plotGround(mats));
   { // a plane of earth under the garage and the stair foot: anything that looks down through a gap sees soil, never sky or sea
     const e = new THREE.Mesh(setId(new THREE.PlaneGeometry(7.8, 6.6), idOf('earth')), mats.toon({ color: '#6d5c47', noAO: true, vertexColors: false }));
-    e.rotation.x = -Math.PI / 2; e.position.set(5.9, -3.46, 9.4); scene.add(e); }
+    e.rotation.x = -Math.PI / 2; e.position.set(5.9, -3.46, 9.4); e.userData.tag = 'earth'; scene.add(e); }
   scene.add(buildTerrain(mats));
   scene.add(buildRoads(mats));
 
   // sea: flat tones and white strokes
   const seaTex = mats.tex.sea.map.clone(); seaTex.needsUpdate = true; seaTex.repeat.set(1 / 140, 1 / 140);
   const sea = new THREE.Mesh(setId(new THREE.PlaneGeometry(9000, 9000), idOf('sea')), new THREE.MeshBasicMaterial({ map: seaTex }));
-  sea.rotation.x = -Math.PI / 2; sea.position.set(0, -26, 0); scene.add(sea);
+  sea.rotation.x = -Math.PI / 2; sea.position.set(0, -26, 0); sea.userData.tag = 'sea'; scene.add(sea);
   scene.add(buildTrees());
 
   // sky: large flat painted clouds in three teal / mint tones
@@ -583,7 +603,7 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
   scene.background = new THREE.Color('#a3e3d6');
 
   // ---- time of day: day, sunset, night (night lights are emissive colours and flat light pools) ----
-  const nightGroup = new THREE.Group(); nightGroup.layers.set(1); scene.add(nightGroup);
+  const nightGroup = new THREE.Group(); nightGroup.layers.set(1); nightGroup.userData.nopick = true; scene.add(nightGroup);
   { const pool = (x, y, rx, ry, col, a) => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
       g.fillStyle = col; g.globalAlpha = a * 0.55; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.globalAlpha = a; g.beginPath(); g.arc(64, 64, 38, 0, 7); g.fill();
       const m = new THREE.Mesh(new THREE.PlaneGeometry(rx * 2, ry * 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
@@ -628,7 +648,8 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
   // neighbouring villas: stone and white, with windows and pergolas, further back on the hillside
   function villas(bt) {
     const spots = [[11200, -400, 1, 0.15], [10600, 1300, 0, 0.3], [9300, 2200, 1, 0.1], [7600, 3300, 0, 0.1], [5900, 3000, 1, -0.2], [4300, 1800, 0, 0.2], [3300, -300, 1, 0.1], [4300, -1900, 0, -0.1], [11400, -2200, 1, 0.0], [9800, 3200, 0, 0.0]];
-    for (const [X, Y, stone, rot] of spots) {
+    for (const [vi, [X, Y, stone, rot]] of spots.entries()) {
+      bt.tag = 'villa:' + vi;
       if (X > 8100 && X < 14600 && Y < 800 && Y > -8200) continue;   // that ground is the neighbouring plots now
       const x = px(X), z = pz(Y), y = groundHeight(x, z), c = Math.cos(rot), s = Math.sin(rot);
       const W = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
@@ -654,6 +675,7 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
   function backdrop(bt) {
     // the hillside behind the house: bare rock outcrops on the steep part, then a tall concrete retaining wall with panel joints and tie holes,
     // kinked along the slope and seated into it, a second tier set back above it, and a thin wire fence on top
+    bt.tag = 'backdrop|rock outcrops on the hillside';
     const rr = (() => { let s = 777; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
     for (let k = 0; k < 46; k++) {
       const x = -17 + rr() * 42, dn = 2.5 + rr() * 6.8;
@@ -675,18 +697,23 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
       }
       return;
     };
+    bt.tag = 'backdrop|tall concrete retaining wall';
     for (let i = 0; i < pts.length - 1; i++) cw(pts[i], pts[i + 1], 0.8, null, 6.0, false);
+    bt.tag = 'backdrop|stepped stone garden walls on the hillside';
     const stoneM = { s: 'rubble', t: 'stonecap', b: 'rubble' };     // the stone garden walls in front of the slope, stepped
     cw([-10.7, -9.1], [0.3, -15.6], 0.7, null, 1.3, false, stoneM); cw([0.3, -15.6], [16, -16.5], 0.7, null, 1.0, false, stoneM);
     cw([-10.7, -12.8], [-3.5, -17.0], 0.7, null, 2.1, false, stoneM); cw([-3.5, -17.0], [0.3, -19.2], 0.7, null, 1.4, false, stoneM); cw([0.3, -19.2], [16, -20.0], 0.7, null, 1.6, false, stoneM);
     const pts2 = [[5.5, -27.2], [24, -27.2]];
+    bt.tag = 'backdrop|second tier of the concrete wall, with a wire fence';
     cw(pts2[0], pts2[1], 0.8, null, 8.6, true);
     // seen from above, the top of the lower tier is a ledge with dry scrub
+    bt.tag = 'backdrop|dry scrub on the ledge';
     for (let k = 0; k < 14; k++) { const x = 2 + k * 1.6, zz = -25.9; addGeom(bt, 'c:#6f8a4e', true, new THREE.IcosahedronGeometry(1, 0), new THREE.Matrix4().makeTranslation(x, groundHeight(x, zz) + 6.2, zz).scale(new THREE.Vector3(0.6 + rr() * 0.4, 0.4, 0.6))); }
   }
   // the view to the south: a hillside village to the east, white cubes below the garden, and a long low double-humped island out at sea
   function scenery(bt) {
     const rnd = (() => { let s = 4242; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+    bt.tag = 'scenery|distant houses';
     const cube = (x, z, w, d, hgt, stone) => { const y = groundHeight(x, z); if (y < -22) return;
       if (x > -26 && x < 80 && z > -22 && z < 84) return;   // the neighbouring plots and roads are built separately
       addBox(bt, { cx: x, cy: y + hgt / 2 - 0.3, cz: z, sx: w, sy: hgt + 0.6, sz: d, ry: 0, mat: stone ? { s: 'stone', t: 'roofgrey', b: 'render' } : { s: 'render', t: 'roofgrey', b: 'render' }, cast: false }, null, 'medium');
@@ -696,6 +723,7 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
     for (let i = 0; i < 46; i++) cube(55 + rnd() * 150, -70 + rnd() * 150, 7 + rnd() * 5, 6 + rnd() * 4, 3.4 + (rnd() < 0.5 ? 3.2 : 0), rnd() < 0.3);   // east hillside village
     for (let i = 0; i < 26; i++) cube(-110 + rnd() * 220, 70 + rnd() * 170, 6 + rnd() * 4, 6 + rnd() * 3, 3.3 + (rnd() < 0.4 ? 3 : 0), rnd() < 0.25);     // white houses below the garden
     for (let i = 0; i < 20; i++) cube(-190 + rnd() * 80, -20 + rnd() * 140, 6 + rnd() * 4, 6 + rnd() * 3, 3.3, false);                                         // west hillside
+    bt.tag = 'scenery|island at sea';
     const ico = new THREE.IcosahedronGeometry(1, 2), col = 'c:#6f8f8c';
     for (const [x, z, rx, ry, rz] of [[150, 960, 300, 62, 200], [470, 985, 240, 54, 180], [300, 970, 560, 24, 150], [-300, 1010, 160, 22, 60]])
       addGeom(bt, col, false, ico, new THREE.Matrix4().makeTranslation(x, -26 + ry * 0.1, z).scale(new THREE.Vector3(rx, ry, rz)));
@@ -731,7 +759,7 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
       const tg = (() => { const pos = [], nor = [], idx = []; let off = 0; for (const bl of parts) { const g2 = bl.toNonIndexed(); const p2 = g2.attributes.position, n2 = g2.attributes.normal; for (let i = 0; i < p2.count; i++) { pos.push(p2.getX(i), p2.getY(i), p2.getZ(i)); nor.push(n2.getX(i), n2.getY(i), n2.getZ(i)); idx.push(off + i); } off += p2.count; } const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); gg.setIndex(idx); return gg; })(); setId(tg, idOf('tuft'));
       const items = []; let tries2 = 0; while (items.length < (hi ? 700 : 350) && tries2++ < 9000) { const x = (rnd() - 0.5) * 80, z = -6 - rnd() * 34; if (inPoly(D.SITE.plot, planX(x), planY(z))) continue; items.push([x, groundHeight(x, z), z, 0.7 + rnd() * 1.2]); }
       const im = new THREE.InstancedMesh(tg, mats.toon({ color: '#cdb25a', noAO: true, vertexColors: false }), items.length), M = new THREE.Matrix4();
-      items.forEach((t, i) => { M.compose(new THREE.Vector3(t[0], t[1] - 0.05, t[2]), new THREE.Quaternion(), new THREE.Vector3(t[3], t[3], t[3])); im.setMatrixAt(i, M); }); im.frustumCulled = false; g.add(im); }
+      items.forEach((t, i) => { M.compose(new THREE.Vector3(t[0], t[1] - 0.05, t[2]), new THREE.Quaternion(), new THREE.Vector3(t[3], t[3], t[3])); im.setMatrixAt(i, M); }); im.frustumCulled = false; im.userData.tag = 'tufts of dry grass'; g.add(im); }
     const N = hi ? 1 : 0.6;
     for (const [name, K] of Object.entries(kinds)) {
       const want = name === 'belt' ? (hi ? 520 : 260) : Math.floor(K.n * N * 2), items = []; let tries = 0;
@@ -748,7 +776,7 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
       }
       const im = new THREE.InstancedMesh(K.geo, mats.toon({ noAO: true }), items.length), M = new THREE.Matrix4(), q = new THREE.Quaternion();
       items.forEach((t, i) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t[4]); M.compose(new THREE.Vector3(t[0], t[1], t[2]), q, new THREE.Vector3(t[3], t[3], t[3])); im.setMatrixAt(i, M); });
-      im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; g.add(im);
+      im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.userData.tag = 'trees|' + name; g.add(im);
     }
     return g;
   }

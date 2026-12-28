@@ -1,4 +1,4 @@
-// A simple cel-shaded person with idle, walk and run animation. Colours are parameters:
+// A simple cel-shaded person with idle, walk and run animation, 1.75 m tall and about 45 cm across the shoulders. Colours are parameters:
 //   createCharacter(mats, { skin, hair, top, bottom, shoes, strap })
 // The same function will draw the other visitors' avatars in the next step.
 import * as THREE from '../vendor/three/three.module.min.js';
@@ -18,27 +18,27 @@ export function createCharacter(mats, look = {}) {
   const body = new THREE.Group(); root.add(body);
   // legs: thigh (bottom colour) and shin (skin), shoe
   const legs = [-1, 1].map((s) => {
-    const hip = new THREE.Group(); hip.position.set(s * 0.09, 0.84, 0); body.add(hip);
-    const thigh = mesh(new THREE.CapsuleGeometry(0.085, 0.24, 4, 8), 'bottom', 'shorts'); thigh.position.y = -0.17; hip.add(thigh);
+    const hip = new THREE.Group(); hip.position.set(s * 0.075, 0.84, 0); body.add(hip);
+    const thigh = mesh(new THREE.CapsuleGeometry(0.074, 0.24, 4, 8), 'bottom', 'shorts'); thigh.position.y = -0.17; hip.add(thigh);
     const knee = new THREE.Group(); knee.position.y = -0.36; hip.add(knee);
-    const shin = mesh(new THREE.CapsuleGeometry(0.06, 0.3, 4, 8), 'skin', 'skin'); shin.position.y = -0.2; knee.add(shin);
-    const sock = mesh(new THREE.CylinderGeometry(0.066, 0.07, 0.12, 8), 'shoes', 'shoes'); sock.position.y = -0.4; knee.add(sock);
-    const shoe = mesh(new THREE.BoxGeometry(0.11, 0.08, 0.25), 'shoes', 'shoes'); shoe.position.set(0, -0.46, -0.05); knee.add(shoe);
+    const shin = mesh(new THREE.CapsuleGeometry(0.052, 0.3, 4, 8), 'skin', 'skin'); shin.position.y = -0.2; knee.add(shin);
+    const sock = mesh(new THREE.CylinderGeometry(0.058, 0.062, 0.12, 8), 'shoes', 'shoes'); sock.position.y = -0.4; knee.add(sock);
+    const shoe = mesh(new THREE.BoxGeometry(0.1, 0.08, 0.25), 'shoes', 'shoes'); shoe.position.set(0, -0.46, -0.05); knee.add(shoe);
     return { hip, knee };
   });
   const torso = new THREE.Group(); torso.position.y = 1.12; body.add(torso);
-  const chest = mesh(new THREE.CapsuleGeometry(0.17, 0.28, 4, 10), 'top', 'top'); chest.scale.set(1.0, 1, 0.72); torso.add(chest);
-  const strap = mesh(new THREE.BoxGeometry(0.05, 0.62, 0.3), 'strap', 'strap'); strap.rotation.z = 0.62; strap.position.set(0.0, 0.0, 0); strap.scale.set(1, 1, 0.82); torso.add(strap);
-  const bag = mesh(new THREE.BoxGeometry(0.28, 0.2, 0.1), 'strap', 'strap'); bag.position.set(-0.22, -0.2, 0.17); torso.add(bag);
+  const chest = mesh(new THREE.CapsuleGeometry(0.14, 0.3, 4, 10), 'top', 'top'); chest.scale.set(1.0, 1, 0.75); torso.add(chest);
+  const strap = mesh(new THREE.BoxGeometry(0.04, 0.58, 0.25), 'strap', 'strap'); strap.rotation.z = 0.62; strap.position.set(0.0, 0.0, 0); strap.scale.set(1, 1, 0.82); torso.add(strap);
+  const bag = mesh(new THREE.BoxGeometry(0.2, 0.16, 0.07), 'strap', 'strap'); bag.position.set(-0.16, -0.2, 0.12); torso.add(bag);
   const arms = [-1, 1].map((s) => {
-    const sh = new THREE.Group(); sh.position.set(s * 0.225, 0.2, 0); torso.add(sh);
-    const up = mesh(new THREE.CapsuleGeometry(0.06, 0.12, 4, 8), 'top', 'top'); up.position.y = -0.1; sh.add(up);
+    const sh = new THREE.Group(); sh.position.set(s * 0.185, 0.2, 0); torso.add(sh);
+    const up = mesh(new THREE.CapsuleGeometry(0.05, 0.12, 4, 8), 'top', 'top'); up.position.y = -0.1; sh.add(up);
     const el = new THREE.Group(); el.position.y = -0.2; sh.add(el);
-    const lo = mesh(new THREE.CapsuleGeometry(0.047, 0.2, 4, 8), 'skin', 'skin'); lo.position.y = -0.14; el.add(lo);
-    const hand = mesh(new THREE.SphereGeometry(0.055, 8, 6), 'skin', 'skin'); hand.position.y = -0.29; el.add(hand);
+    const lo = mesh(new THREE.CapsuleGeometry(0.041, 0.2, 4, 8), 'skin', 'skin'); lo.position.y = -0.14; el.add(lo);
+    const hand = mesh(new THREE.SphereGeometry(0.048, 8, 6), 'skin', 'skin'); hand.position.y = -0.29; el.add(hand);
     return { sh, el };
   });
-  const head = new THREE.Group(); head.position.y = 0.5; torso.add(head);
+  const head = new THREE.Group(); head.position.y = 0.44; head.scale.setScalar(0.87); torso.add(head);
   const skull = mesh(new THREE.SphereGeometry(0.15, 14, 12), 'skin', 'skin'); skull.scale.set(0.95, 1.06, 1); head.add(skull);
   const neck = mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 8), 'skin', 'skin'); neck.position.y = -0.14; head.add(neck);
   const hairCap = mesh(new THREE.SphereGeometry(0.165, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.46), 'hair', 'hair'); hairCap.position.set(0, 0.05, 0.03); hairCap.scale.set(1, 1.04, 1.05); head.add(hairCap);

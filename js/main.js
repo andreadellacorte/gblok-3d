@@ -1,14 +1,15 @@
 import * as THREE from '../vendor/three/three.module.min.js';
 import * as D from './data.js';
-import { buildLayout, px, pz } from './layout.js';
+import { buildLayout, px, pz, planX, planY } from './layout.js';
 import { createWorld, stepPlayer } from './physics.js';
-import { buildScene } from './build.js';
+import { buildScene, nameOfId, tagOfId } from './build.js';
 import { createPost } from './post.js';
 import { createCharacter, DEFAULT_LOOK } from './character.js';
 import { player, teleport } from './player-state.js';
 import { createInput } from './input.js';
 import { createAvatarLayer } from './avatars.js';
 import { createCameraRig } from './camera-rig.js';
+import { createNotes } from './notes.js';
 
 const T0 = performance.now(), q = new URLSearchParams(location.search);
 const canvas = document.getElementById('view');
@@ -112,6 +113,11 @@ enter.disabled = false; enter.textContent = 'Enter';
 const rig = createCameraRig({ THREE, camera, world, player, me, getView: () => view });
 function updateCamera(dt) { rig.update(dt, eyeY); }
 
+// ---- feedback notes: N or the Note button, click anything, write; the list exports for Claude ----
+const notes = createNotes({ THREE, scene, camera, canvas, world, player, input, me, layout, nameOfId, tagOfId, planX, planY, px, pz, getTime: () => tod, getInfo: () => ({ view, quality }),
+  teleport: (x, y, z, yaw, pitch) => { teleport(x, y, z, yaw, pitch); player.facing = yaw; eyeY = player.y + player.eye; } });
+window.__gblok.notes = notes;
+
 // ---- loop ------------------------------------------------------------------------------------
 let last = performance.now(), t = 0, first = true, frames = 0, fpsT = 0, slow = 0;
 renderer.info.autoReset = false;
@@ -127,6 +133,7 @@ renderer.setAnimationLoop(() => {
   if (freeCam) { camera.position.copy(freeCam.p); camera.lookAt(freeCam.l); if (freeCam.fov) { camera.fov = freeCam.fov; camera.updateProjectionMatrix(); } me.group.visible = !q.has('nochar'); }
   else updateCamera(dt);
   camera.updateMatrixWorld();
+  notes.update();
   built.update(t);
   if (first) { renderer.shadowMap.needsUpdate = true; first = false; }
   if (topCam) { me.group.visible = false; renderer.render(scene, topCam.cam); } else post.render(scene, camera);
