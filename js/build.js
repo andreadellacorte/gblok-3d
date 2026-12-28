@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three/three.module.min.js';
 import * as D from './data.js';
 import { px, pz, planX, planY, forecourtZ } from './layout.js';
+import * as S from './site.js';
 import { makeTextures } from './textures.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -284,6 +285,8 @@ function inPoly(poly, x, y) {
   }
   return c;
 }
+// plan y of the boundary line behind the house at world x
+function planYofX(x) { const X = planX(x), nl = [[6128, -150], [7229, 499], [7917, 591], [8221, 591], [9000, 591]]; let yb = -150; if (X > 6128) { for (let i = 0; i < nl.length - 1; i++) if (X <= nl[i + 1][0]) { const t = (X - nl[i][0]) / (nl[i + 1][0] - nl[i][0]); yb = nl[i][1] + t * (nl[i + 1][1] - nl[i][1]); break; } else yb = nl[i + 1][1]; } return yb; }
 export function groundHeight(x, z) { // world metres -> metres; 0 inside the plot
   const X = planX(x), Y = planY(z);
   const poly = D.SITE.plot;
@@ -304,37 +307,39 @@ export function groundHeight(x, z) { // world metres -> metres; 0 inside the plo
   // gentle bumps farther out
   const far = Math.min(1, Math.max(dn, dwest, deast, dsouth) / 30);
   h += (Math.sin(x * 0.11) * Math.cos(z * 0.09) + Math.sin(x * 0.037 + z * 0.05)) * 0.9 * far;
-  if (Y < -2170 && X > 7100) { const w = smooth(7100, 7451, X) * (1 - smooth(8700, 10200, X)); h = D.LEVELS.bay * w + h * (1 - w); }   // the land south of the garage is at road level
-  if (X > 8171 && Y < -1475) { const t = smooth(8700, 10200, X); h = D.LEVELS.bay * (1 - t) + h * t; }   // the lower plots east of the side road
+  h += 7.0 * smooth(1.5, 9.5, dn);                                           // the rock face behind the house, with a shelf at the top for the concrete wall
+  h -= 4.5 * smooth(50, 72, z);                                              // the land falls away faster below the main road, so the sea stays in view from it
   return Math.max(-60, Math.min(60, h)) - 0.03;
 }
 function hash(i, j) { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); }
 
 function buildTerrain(mats) {
-  const axis = () => { const a = []; for (let v = -520; v <= 520; v += (Math.abs(v) < 34 ? 2 : Math.abs(v) < 80 ? 6 : Math.abs(v) < 160 ? 14 : 40)) a.push(v); return a; };
-  const xs = axis(), zs = axis();
-  const pos = [], uv = [], col = [], idx = [];
-  const C = new THREE.Color();
+  const axis = (lo, hi) => { const a = []; for (let v = -520; v <= 520; v += (v >= lo && v <= hi) || Math.abs(v) < 34 ? 2 : Math.abs(v) < 80 ? 6 : Math.abs(v) < 160 ? 14 : 40) a.push(v); return a; };
+  const xs = axis(S.SITE_RECT.x0 - 2, S.SITE_RECT.x1 + 2), zs = axis(S.SITE_RECT.z0 - 2, S.SITE_RECT.z1 + 2);
+  const pos = [], uv = [], col = [], idx = [], ridx = [];
   for (let j = 0; j < zs.length; j++) for (let i = 0; i < xs.length; i++) {
     const x = xs[i], z = zs[j];
     const inside = inPoly(D.SITE.plot, planX(x), planY(z));
-    const apr = D.SITE.apron, aX = planX(x), aY = planY(z), inApron = aX > apr[0] && aX < apr[2] && aY > apr[1] && aY < apr[3];
-    const inRoad = aX > 8171 && aX < 8700 && aY < -1475 && aY > -2190;
-    let y = inApron || inRoad ? D.LEVELS.bay - 0.2 : inside ? -0.12 : groundHeight(x, z);   // under the forecourt floor, so the terrain closes up against its walls
+    const apr = D.SITE.apron, aX = planX(x), aY = planY(z), inApron = (aX > apr[0] && aX < apr[2] && aY > apr[1] && aY < apr[3]) || (aX > 8100 && aX <= 8700 && aY > apr[1] && aY < -1440);
+    let y = inApron ? D.LEVELS.bay - 0.2 : inside ? -0.12 : groundHeight(x, z);   // under the forecourt floor, so the terrain closes up against its walls
+    let st = null;   // the lowest plot or road level within one cell (2 m), so no terrain triangle can reach over the edge of a road
+    if (!inside && !inApron) for (const dx of [-2, 0, 2]) for (const dz of [-2, 0, 2]) { const s2 = S.siteTop(x + dx, z + dz); if (s2 != null && (st == null || s2 < st)) st = s2; }
+    if (st != null) y = Math.min(y, st - 0.45);                                   // under the neighbours' plots and the roads
+    if (x > S.COLS[0].x0 && x < 8.6 && z > 12.5 && z < 13.8) y = Math.min(y, S.LEVELS[1][0] - 0.45);
     pos.push(x, y, z); uv.push(x, z);
-    const n = hash(i, j), hgt = Math.max(0, y);
-    // dry Aegean hillside: olive-green and straw, darker higher up
-    if (y < -3) C.set('#9b9272'); else C.setRGB(0.50 + n * 0.1 - hgt * 0.002, 0.52 + n * 0.08 - hgt * 0.001, 0.27 + n * 0.05);
-    if (hgt > 6) C.lerp(new THREE.Color('#5f6a37'), Math.min(0.55, (hgt - 6) / 40));
     { const s = smooth(8, 70, z), r = 1 + (0.66 - 1) * s, g2 = 1 + (0.8 - 1) * s, bl = 1 + (0.55 - 1) * s; col.push(r, g2, bl); }
   }
   const W = xs.length;
   for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < xs.length - 1; i++) {
     const cx = (xs[i] + xs[i + 1]) / 2, cz = (zs[j] + zs[j + 1]) / 2;
-    const apr = D.SITE.apron, cX = planX(cx), cY = planY(cz);
     if (inPoly(D.SITE.plot, planX(cx), planY(cz)) && Math.abs(xs[i + 1] - xs[i]) <= 2.01) continue; // the plot has its own ground
     const a = j * W + i;
-    idx.push(a, a + W, a + 1, a + 1, a + W, a + W + 1);
+    for (const t of [[a, a + W, a + 1], [a + 1, a + W, a + W + 1]]) {
+      const [p, q, r] = t.map((k) => [pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]]);
+      const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, ln = Math.hypot(nx, ny, nz) || 1;
+      (Math.abs(ny) / ln < 0.8 && p[1] > -6 && p[2] < -3 && p[0] > -16 ? ridx : idx).push(...t);
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -344,7 +349,11 @@ function buildTerrain(mats) {
   setId(g, idOf('hill'));
   const m = new THREE.Mesh(g, mats.toon({ map: mats.tex.hill.map, noAO: true }));
   m.receiveShadow = true;
-  return m;
+  // steep ground is bare rock: its own texture, same vertices
+  const g2 = g.clone(); g2.setIndex(ridx); setId(g2, idOf('cliff'));
+  const m2 = new THREE.Mesh(g2, mats.toon({ map: mats.tex.cliff.map, noAO: true })); m2.receiveShadow = true;
+  const grp = new THREE.Group(); grp.add(m, m2); grp.receiveShadow = true;
+  return grp;
 }
 
 function plotGround(mats) {
@@ -368,6 +377,92 @@ function plotGround(mats) {
 
 // ---------------------------------------------------------------------------------------------
 function setId(geom, id) { const n = geom.attributes.position.count; geom.setAttribute('mid', new THREE.Float32BufferAttribute(new Float32Array(n).fill(id), 1)); return geom; }
+
+// ---------------------------------------------------------------------------------------------
+// the neighbourhood: eight simple houses on a 3 x 3 grid of terraced plots, the road down and the main road along the bottom.
+// Low-detail repeats of our own house: gabled living wing with a slatted pergola, a two-storey tower to its right, a bedroom wing,
+// a small pool, a lawn, a parked car or two. Not enterable. Layout and sizes are estimates (see the README).
+// ---------------------------------------------------------------------------------------------
+function neighbourhood(bt) {
+  const bx = (x0, x1, y0, y1, z0, z1, mat, cast = true) => addBox(bt, { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, cz: (z0 + z1) / 2, sx: Math.abs(x1 - x0), sy: y1 - y0, sz: Math.abs(z1 - z0), ry: 0, mat, cast }, null, 'medium');
+  const poly = (key, pts, out) => { const [a, b, c] = pts, u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; addPoly(bt, key, true, pts, n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0); };
+  const WALL = { s: 'rubble', t: 'stonecap', b: 'rubble' }, REND = { s: 'render', t: 'roofgrey', b: 'render' }, STONE = { s: 'stone', t: 'roofgrey', b: 'render' };
+  const R = S.ROAD, lv = (i, j) => S.LEVELS[i][j];
+  const colAt = (x) => (x < S.COLS[1].x0 ? 0 : x < S.COLS[2].x0 ? 1 : 2);
+  const ico = new THREE.IcosahedronGeometry(1, 1);
+  const blob = (x, y, z, r, c) => addGeom(bt, 'c:' + c, true, ico, new THREE.Matrix4().makeTranslation(x, y, z).scale(new THREE.Vector3(r, r * 0.85, r)));
+
+  // --- the plots: a slab of lawn on rubble sides, down to well below the ground around it
+  for (const p of S.neighbourPlots()) bx(p.x0, p.x1, p.level - 7, p.level, p.z0, p.z1, { s: 'rubble', t: 'grass', b: 'rubble' }, false);
+  // --- retaining walls (stepped in 3 m pieces so they follow the slope of the road)
+  const seg = (a, b, n) => { const out = []; const k = Math.max(1, Math.ceil((b - a) / n)); for (let i = 0; i < k; i++) out.push([a + (b - a) * i / k, a + (b - a) * (i + 1) / k]); return out; };
+  for (const [xa, xb] of seg(R.xA, R.xB1 + 1, 3)) { const xm = (xa + xb) / 2, r = S.hA(xm), pad = xm < S.COLS[2].x0 ? 0 : -0.8; bx(xa, xb, r - 0.4, pad + 0.45, R.zN - 0.5, R.zN, WALL); }                     // north side of the road
+  for (const [xa, xb] of seg(8.51, R.xB0 - 0.5, 3)) { const xm = (xa + xb) / 2, r = xm < R.xA ? -3.4 : S.hA(xm), top = r + 1.4 - (xm < R.xA ? 0 : 0.4); bx(xa, xb, lv(1, colAt(xm)) - 0.3, top, xm < R.xA ? 12.9 : R.zS, R.zS + 1, WALL); }  // south side
+  for (const [za, zb] of seg(R.zN, R.zC0 - 1, 4)) { const r = S.hB((za + zb) / 2); bx(R.xB1, R.xB1 + 1, r - 0.5, r + 1.7, za, zb, WALL); }                                                 // east side of the road down
+  for (const [za, zb] of seg(R.zS, R.zC0 - 1, 4)) { const zm = (za + zb) / 2, r = S.hB(zm), pad = zm < 35 ? lv(1, 2) : lv(2, 2); bx(R.xB0 - 0.5, R.xB0, Math.min(r, pad) - 0.4, Math.max(r + 1.0, pad + 0.45), za, zb, WALL); }
+  for (const [xa, xb] of [...seg(R.xC0, R.xB0 - 0.5, 4), ...seg(R.xB1, R.xC1, 4)]) { const xm = (xa + xb) / 2, pad = xm < R.xB0 ? lv(2, colAt(xm)) : -9.7; bx(xa, xb, S.hC - 0.4, Math.max(S.hC + 1.0, pad + 0.45), R.zC0 - 1, R.zC0, WALL); }  // north side of the main road
+  bx(R.xC0 - 1, R.xC0, S.hC - 0.4, S.hC + 1.2, R.zC0 - 1, R.zC1 + 0.5, WALL); bx(R.xC1, R.xC1 + 1, S.hC - 0.4, S.hC + 1.2, R.zC0 - 1, R.zC1 + 0.5, WALL);          // the two ends
+  bx(R.xC0 - 1, R.xC1 + 1, S.hC - 0.5, S.hC + 0.35, R.zC1, R.zC1 + 0.5, WALL);                                                                                       // main road: low wall on the sea side, with a railing
+  for (let x = R.xC0; x <= R.xC1; x += 1.5) bx(x - 0.03, x + 0.03, S.hC + 0.35, S.hC + 1.15, R.zC1 + 0.2, R.zC1 + 0.26, 'metal', false);
+  bx(R.xC0 - 1, R.xC1 + 1, S.hC + 1.1, S.hC + 1.17, R.zC1 + 0.19, R.zC1 + 0.27, 'metal', false);
+  for (let ci = 0; ci < 3; ci++) bx(S.COLS[ci].x0, S.COLS[ci].x1, lv(2, ci) - 0.5, lv(1, ci) + 0.45, 34.7, 35.7, WALL);                                          // between the middle and bottom row
+  bx(S.COLS[0].x0, 2.5, lv(1, 0) - 0.3, 0.0, 12.7, 13.7, WALL); bx(2.5, 8.5, lv(1, 0) - 0.3, -0.35, 12.7, 13.7, WALL);                                             // under our garden's south edge
+  // the lane markings on the main road
+  for (let x = R.xC0 + 2; x < R.xC1 - 2; x += 4) addBox(bt, { cx: x, cy: S.hC + 0.03, cz: (R.zC0 + R.zC1) / 2, sx: 2, sy: 0.04, sz: 0.15, ry: 0, mat: 'c:#e9e6da', cast: false }, null, 'medium');
+
+  // --- the houses
+  for (const p of S.neighbourPlots()) {
+    const y = p.level, z1 = p.z1, X = (l) => p.x0 + l, Z = (l) => z1 - l;
+    const stone = (p.row + p.col) % 2 === 1, B2 = stone ? STONE : REND, B1 = stone ? REND : STONE;
+    // pool, deck, front lawn details
+    bx(X(0.2), X(2.32), y - 0.35, y + 0.18, Z(4.2), Z(0.2), { s: 'coping', t: 'coping', b: 'coping' }); bx(X(0.45), X(2.07), y - 0.4, y + 0.1, Z(3.95), Z(0.45), 'c:#3fb3c0', false);
+    bx(X(0), X(2.32), y, y + 0.08, Z(16.65), Z(4.4), 'deck', false);
+    bx(X(3.4), X(8.0), y, y + 0.03, Z(2.8), Z(0.3), 'c:#b8b1a0', false);                                                             // parking pad
+    const cc = ['#d9dcdf', '#3d4a5a', '#8b2f2f', '#c9c3b2'][(p.row * 3 + p.col) % 4];
+    bx(X(3.7), X(7.7), y + 0.3, y + 0.85, Z(2.5), Z(0.7), { c: cc }); bx(X(4.5), X(6.8), y + 0.85, y + 1.3, Z(2.4), Z(0.8), 'c:#4a5e6c', false);
+    if ((p.row + p.col) % 3 === 0) { bx(X(3.7), X(6.5), y + 0.3, y + 0.8, Z(5.2), Z(3.4), { c: '#b8bcc2' }); bx(X(4.3), X(5.9), y + 0.8, y + 1.2, Z(5.1), Z(3.5), 'c:#4a5e6c', false); }
+    // bedroom wing at the north-west corner, with its pergola
+    bx(X(0.32), X(2.32), y, y + 3.3, Z(20.35), Z(16.65), B1); bx(X(0.2), X(2.5), y + 3.3, y + 3.5, Z(20.5), Z(16.5), { s: 'render', t: 'roofgrey', b: 'render' });
+    bx(X(0.5), X(2.1), y + 0.2, y + 2.6, Z(16.65) - 0.03, Z(16.65) + 0.02 - 0.05, 'c:#5d7f8c', false);
+    for (let k = 0; k < 6; k++) bx(X(0.2 + k * 0.45), X(0.2 + k * 0.45 + 0.14), y + 3.05, y + 3.25, Z(16.6), Z(14.8), 'timber', false);
+    // living wing: render, big glazed front, gabled roof running back, slatted pergola in front
+    const a = X(8.14), b = X(13.44), zs = Z(1.76), zn = Z(12.21), xm = (a + b) / 2, eave = y + 3.5, ridge = y + 5.7;
+    bx(a, b, y, y + 3.5, zn, zs, B2);
+    bx(a + 0.7, b - 0.7, y + 0.1, y + 2.7, zs - 0.03, zs + 0.03, 'c:#5d7f8c', false); bx(xm - 0.04, xm + 0.04, y + 0.1, y + 2.7, zs - 0.05, zs + 0.05, 'frame', false);
+    const o = 0.35, zS = zs + 0.5, zN = zn - 0.3;
+    poly('roofgrey', [[a - o, eave, zS], [xm, ridge, zS], [xm, ridge, zN], [a - o, eave, zN]], [-1, 1, 0]); poly('roofgrey', [[b + o, eave, zS], [xm, ridge, zS], [xm, ridge, zN], [b + o, eave, zN]], [1, 1, 0]);
+    poly('render', [[a, y + 3.5, zs], [b, y + 3.5, zs], [xm, ridge - 0.05, zs]], [0, 0, 1]); poly('render', [[a, y + 3.5, zn], [b, y + 3.5, zn], [xm, ridge - 0.05, zn]], [0, 0, -1]);
+    for (let k = 0; k < 8; k++) bx(X(8.3 + k * 0.65), X(8.3 + k * 0.65 + 0.1), y + 3.1, y + 3.25, Z(1.76) + 1.6, Z(1.76), { c: '#8a5c3a' }, false);
+    for (const lx of [8.2, 13.3]) bx(X(lx - 0.07), X(lx + 0.07), y, y + 3.1, Z(1.76) + 1.55, Z(1.76) + 1.7, { c: '#8a5c3a' }, false);
+    // link and the tower with its taller front block
+    bx(X(13.44), X(14.69), y, y + 3.3, Z(8.0), Z(4.0), B1);
+    bx(X(14.69), X(21.74), y, y + 6.6, Z(9.0), Z(2.51), B1); bx(X(14.55), X(21.9), y + 6.6, y + 6.85, Z(9.15), Z(2.35), { s: 'render', t: 'coping', b: 'render' });
+    bx(X(14.69), X(21.74), y, y + 3.4, Z(15.66), Z(9.0), B2); bx(X(14.55), X(21.9), y + 3.4, y + 3.6, Z(15.8), Z(9.0), { s: 'render', t: 'roofgrey', b: 'render' });
+    for (const lx of [15.4, 18.6]) { bx(X(lx), X(lx + 1.7), y + 0.2, y + 2.7, Z(2.51) - 0.03, Z(2.51) + 0.03, 'c:#5d7f8c', false); bx(X(lx), X(lx + 1.7), y + 3.6, y + 6.0, Z(2.51) - 0.03, Z(2.51) + 0.03, 'c:#5d7f8c', false); }
+    bx(X(15.2), X(21.4), y + 3.4, y + 3.55, Z(2.51) + 1.2, Z(2.51), { c: '#8a5c3a' }, false);                                                                     // first-floor balcony slab
+    // garden greenery
+    for (const [lx, ly, r, c] of [[5.0, 5.8, 0.9, '#4f7e55'], [12.5, 0.7, 0.55, '#5b8a4c'], [3.0, 7.5, 1.1, '#4f7e55'], [9.0, 14.5, 1.3, '#6f8f5a'], [18.0, 16.8, 1.4, '#4f7e55']]) blob(X(lx), y + r * 0.8, Z(ly), r, c);
+  }
+}
+// the roads as ribbons that follow the slope: asphalt, 2 m cells
+function buildRoads(mats) {
+  const R = S.ROAD, pos = [], uv = [], idx = [];
+  const strip = (x0, x1, z0, z1, f, alongX) => {
+    const n = Math.max(1, Math.round((alongX ? x1 - x0 : z1 - z0) / 2)), base = pos.length / 3;
+    for (let i = 0; i <= n; i++) { const t = i / n; const x = alongX ? x0 + (x1 - x0) * t : x0, z = alongX ? z0 : z0 + (z1 - z0) * t; const xa = alongX ? x : x1, za = alongX ? z1 : z;
+      pos.push(x, f(alongX ? x : x0, alongX ? z0 : z) + 0.0, z, xa, f(alongX ? x : x1, alongX ? z1 : z) + 0.0, za); uv.push(x, z, xa, za); }
+    for (let i = 0; i < n; i++) { const a = base + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  };
+  strip(R.xA, R.xB1, R.zN, R.zS, (x) => S.hA(x), true);
+  strip(R.xB0, R.xB1, R.zS, R.zC0, (x, z) => S.hB(z), false);
+  strip(R.xC0, R.xC1, R.zC0, R.zC1, () => S.hC, true);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(pos.length).fill(1), 3));
+  g.setIndex(idx); g.computeVertexNormals(); setId(g, idOf('road'));
+  const m = new THREE.Mesh(g, mats.get('asphalt')); m.receiveShadow = true; return m;
+}
 
 export function buildScene({ layout, renderer, quality = 'high', shadowSize = 2048 }) {
   const hi = quality === 'high';
@@ -405,6 +500,7 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
   for (const p of layout.prims) if (p.kind === 'beam') addBeam(bt, p);
   for (const p of layout.prims) { if (p.kind === 'leafcurve') addLeafCurve(bt, p); else if (p.kind === 'leafcard') addLeafCard(bt, p); }
   villas(bt);
+  neighbourhood(bt);
   backdrop(bt);
   scenery(bt);
 
@@ -433,10 +529,11 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
   water.renderOrder = 2; scene.add(water);
 
   scene.add(plotGround(mats));
-  { // a plane of earth under the garage, road and stair: anything that looks down through a gap sees soil, never sky or sea
-    const e = new THREE.Mesh(setId(new THREE.PlaneGeometry(26, 18), idOf('earth')), mats.toon({ color: '#6d5c47', noAO: true, vertexColors: false }));
-    e.rotation.x = -Math.PI / 2; e.position.set(px(7900), -3.46, pz(-1750)); scene.add(e); }
+  { // a plane of earth under the garage and the stair foot: anything that looks down through a gap sees soil, never sky or sea
+    const e = new THREE.Mesh(setId(new THREE.PlaneGeometry(7.8, 6.6), idOf('earth')), mats.toon({ color: '#6d5c47', noAO: true, vertexColors: false }));
+    e.rotation.x = -Math.PI / 2; e.position.set(5.9, -3.46, 9.4); scene.add(e); }
   scene.add(buildTerrain(mats));
+  scene.add(buildRoads(mats));
 
   // sea: flat tones and white strokes
   const seaTex = mats.tex.sea.map.clone(); seaTex.needsUpdate = true; seaTex.repeat.set(1 / 140, 1 / 140);
@@ -532,6 +629,7 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
   function villas(bt) {
     const spots = [[11200, -400, 1, 0.15], [10600, 1300, 0, 0.3], [9300, 2200, 1, 0.1], [7600, 3300, 0, 0.1], [5900, 3000, 1, -0.2], [4300, 1800, 0, 0.2], [3300, -300, 1, 0.1], [4300, -1900, 0, -0.1], [11400, -2200, 1, 0.0], [9800, 3200, 0, 0.0]];
     for (const [X, Y, stone, rot] of spots) {
+      if (X > 8100 && X < 14600 && Y < 800 && Y > -8200) continue;   // that ground is the neighbouring plots now
       const x = px(X), z = pz(Y), y = groundHeight(x, z), c = Math.cos(rot), s = Math.sin(rot);
       const W = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
       const vol = (lx, lz, sx, sz, y0, y1, mat) => { const [wx, wz] = W(lx, lz); addBox(bt, { cx: wx, cy: y + (y0 + y1) / 2, cz: wz, sx, sy: y1 - y0, sz, ry: rot, mat, cast: true }, null, 'medium'); };
@@ -554,18 +652,43 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
   }
   // behind the house: a big pale concrete retaining wall with formwork lines, and a neighbour's house with a slatted pergola above it
   function backdrop(bt) {
-    const cw = (x0, x1, Z, y0, y1) => addBox(bt, { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, cz: Z, sx: x1 - x0, sy: y1 - y0, sz: 0.7, ry: 0, mat: { s: 'concreteform', t: 'roofgrey', b: 'concreteform' }, cast: true }, null, 'medium');
-    const h1 = groundHeight(0, -22), h2 = groundHeight(-6, -31);
-    cw(-16, 18, -22, h1 - 1, h1 + 5.5); cw(-20, 6, -31, h2 - 1, h2 + 7.5);
-    const top = h1 + 5.5;
-    addBox(bt, { cx: 2, cy: top + 1.6, cz: -26, sx: 9, sy: 3.2, sz: 6, ry: 0, mat: { s: 'render', t: 'roofgrey', b: 'render' }, cast: true }, null, 'medium');
-    for (let k = 0; k < 9; k++) addBox(bt, { cx: -1.8 + k * 0.5, cy: top + 3.4, cz: -23, sx: 0.12, sy: 0.14, sz: 3.4, ry: 0, mat: 'timber', cast: true }, null, 'medium');
-    for (let k = 0; k < 14; k++) addBox(bt, { cx: -15 + k * 2.4, cy: h1 + 6.3, cz: -22, sx: 0.05, sy: 1.6, sz: 0.05, ry: 0, mat: 'metal', cast: false }, null, 'medium');   // wire fence posts
+    // the hillside behind the house: bare rock outcrops on the steep part, then a tall concrete retaining wall with panel joints and tie holes,
+    // kinked along the slope and seated into it, a second tier set back above it, and a thin wire fence on top
+    const rr = (() => { let s = 777; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+    for (let k = 0; k < 46; k++) {
+      const x = -17 + rr() * 42, dn = 2.5 + rr() * 6.8;
+      const zz = -(((planYofX(x)) + 900 + dn * 100) / 100);
+      if (inPoly(D.SITE.plot, planX(x), planY(zz))) continue;
+      const g = new THREE.IcosahedronGeometry(1, 0), pos = g.attributes.position; for (let i = 0; i < pos.count; i++) pos.setXYZ(i, pos.getX(i) * (0.7 + rr() * 0.6), pos.getY(i) * (0.45 + rr() * 0.35), pos.getZ(i) * (0.7 + rr() * 0.6)); g.computeVertexNormals();
+      const r = 0.5 + rr() * 1.1;
+      addGeom(bt, rr() < 0.5 ? 'c:#9a917b' : 'c:#847a66', true, g, new THREE.Matrix4().makeTranslation(x, groundHeight(x, zz) + r * 0.15, zz).multiply(new THREE.Matrix4().makeRotationY(rr() * 6)).scale(new THREE.Vector3(r, r, r)));
+    }
+    const pts = [[-14.5, -16.6], [0.3, -23.6], [7.2, -24.6], [24, -24.6]];
+    const cw = (P, Q, thick, top0, hgt, post, mat = { s: 'concreteform', t: 'concreteform', b: 'concreteform' }) => {
+      const len = Math.hypot(Q[0] - P[0], Q[1] - P[1]), n = Math.max(1, Math.ceil(len / 4)), ang = Math.atan2(-(Q[1] - P[1]), Q[0] - P[0]);
+      for (let i = 0; i < n; i++) {
+        const t0 = i / n, t1 = (i + 1) / n, x0 = P[0] + (Q[0] - P[0]) * t0, z0 = P[1] + (Q[1] - P[1]) * t0, x1 = P[0] + (Q[0] - P[0]) * t1, z1 = P[1] + (Q[1] - P[1]) * t1;
+        const base = Math.min(groundHeight(x0, z0 - 0.5), groundHeight(x1, z1 - 0.5), groundHeight(x0, z0 + 0.5)) - 1.2, top = top0 != null ? top0 : groundHeight((x0 + x1) / 2, (z0 + z1) / 2) + hgt;
+        addBox(bt, { cx: (x0 + x1) / 2, cy: (base + top) / 2, cz: (z0 + z1) / 2, sx: Math.hypot(x1 - x0, z1 - z0) + 0.05, sy: top - base, sz: thick, ry: ang, mat, cast: true }, null, 'medium');
+        if (post) { const xm = x0, zm = z0, ty = top; addBox(bt, { cx: xm, cy: ty + 0.8, cz: zm, sx: 0.07, sy: 1.6, sz: 0.07, ry: 0, mat: 'metal', cast: false }, null, 'medium');
+          for (const h of [0.35, 0.8, 1.25]) addBox(bt, { cx: (x0 + x1) / 2, cy: ty + h, cz: (z0 + z1) / 2, sx: Math.hypot(x1 - x0, z1 - z0), sy: 0.012, sz: 0.012, ry: ang, mat: 'metal', cast: false }, null, 'medium'); }
+      }
+      return;
+    };
+    for (let i = 0; i < pts.length - 1; i++) cw(pts[i], pts[i + 1], 0.8, null, 6.0, false);
+    const stoneM = { s: 'rubble', t: 'stonecap', b: 'rubble' };     // the stone garden walls in front of the slope, stepped
+    cw([-10.7, -9.1], [0.3, -15.6], 0.7, null, 1.3, false, stoneM); cw([0.3, -15.6], [16, -16.5], 0.7, null, 1.0, false, stoneM);
+    cw([-10.7, -12.8], [-3.5, -17.0], 0.7, null, 2.1, false, stoneM); cw([-3.5, -17.0], [0.3, -19.2], 0.7, null, 1.4, false, stoneM); cw([0.3, -19.2], [16, -20.0], 0.7, null, 1.6, false, stoneM);
+    const pts2 = [[5.5, -27.2], [24, -27.2]];
+    cw(pts2[0], pts2[1], 0.8, null, 8.6, true);
+    // seen from above, the top of the lower tier is a ledge with dry scrub
+    for (let k = 0; k < 14; k++) { const x = 2 + k * 1.6, zz = -25.9; addGeom(bt, 'c:#6f8a4e', true, new THREE.IcosahedronGeometry(1, 0), new THREE.Matrix4().makeTranslation(x, groundHeight(x, zz) + 6.2, zz).scale(new THREE.Vector3(0.6 + rr() * 0.4, 0.4, 0.6))); }
   }
   // the view to the south: a hillside village to the east, white cubes below the garden, and a long low double-humped island out at sea
   function scenery(bt) {
     const rnd = (() => { let s = 4242; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
     const cube = (x, z, w, d, hgt, stone) => { const y = groundHeight(x, z); if (y < -22) return;
+      if (x > -26 && x < 80 && z > -22 && z < 84) return;   // the neighbouring plots and roads are built separately
       addBox(bt, { cx: x, cy: y + hgt / 2 - 0.3, cz: z, sx: w, sy: hgt + 0.6, sz: d, ry: 0, mat: stone ? { s: 'stone', t: 'roofgrey', b: 'render' } : { s: 'render', t: 'roofgrey', b: 'render' }, cast: false }, null, 'medium');
       if (hgt > 5) addBox(bt, { cx: x + 0.8, cy: y + hgt + 1.2, cz: z, sx: w * 0.6, sy: 2.4, sz: d * 0.7, ry: 0, mat: { s: 'render', t: 'roofgrey', b: 'render' }, cast: false }, null, 'medium');
       addBox(bt, { cx: x, cy: y + hgt * 0.55, cz: z + d / 2 + 0.02, sx: w * 0.5, sy: 1.5, sz: 0.06, ry: 0, mat: 'c:#5a7584', cast: false }, null, 'medium');
@@ -615,7 +738,7 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
       while (items.length < want && tries++ < 8000) {
         let x = (rnd() - 0.5) * 320, z = (rnd() - 0.5) * 320;
         if (name === 'belt') { x = (rnd() - 0.5) * 420; z = 70 + rnd() * 200; }
-        if (inPoly(D.SITE.plot, planX(x), planY(z)) || (Math.abs(x) < 15 && z > -19 && z < 17)) continue;
+        if (inPoly(D.SITE.plot, planX(x), planY(z)) || (Math.abs(x) < 15 && z > -19 && z < 17) || (x > -16 && x < 72 && z > 4 && z < 74)) continue;
         const y = groundHeight(x, z); if (y < -24) continue;
         if (z < 8) continue;                                   // trees only towards the sea; the slope behind is dry grass
         if (name === 'cypress' && Math.hypot(x, z) < 70) continue;

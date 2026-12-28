@@ -1,6 +1,7 @@
 // Turns the data in data.js into plain lists: boxes to draw, colliders, walkable surfaces,
 // and a few special primitives. No three.js in here, so the walk test can run it under node.
 import * as D from './data.js';
+import * as S from './site.js';
 
 const { LEVELS: L } = D;
 export const px = (X) => (X - D.ORIGIN.x) / 100;      // plan x (cm) -> world x (m)
@@ -336,7 +337,7 @@ export function buildLayout() {
       for (let i = 0; i <= n; i++) { const y = pg.slatsY[0] + 4 + i * ((pg.slatsY[1] - pg.slatsY[0] - 8) / n); slat('timber', [pg.slatsX[0] - 5, y - 4, pg.slatsX[1], y + 4], top, 0.17); }
     } else if (pg.slatDir === 'y') {
       const n = Math.floor((pg.slatsX[1] - pg.slatsX[0]) / pg.step);
-      for (let i = 0; i <= n; i++) { const x = pg.slatsX[0] + 4 + i * ((pg.slatsX[1] - pg.slatsX[0] - 8) / n); if (pg.both) slat('timber', [x - 4, pg.slatsY[0] - 5, x + 4, pg.slatsY[1] + 5], top, 0.17, false, 0); else slat('timber', [x - 4, pg.slatsY[0], x + 4, pg.slatsY[1] + 5], top, 0.17, true); }
+      for (let i = 0; i <= n; i++) { const x = pg.slatsX[0] + 4 + i * ((pg.slatsX[1] - pg.slatsX[0] - 8) / n); if (pg.both) slat('timber', [x - 4, pg.slatsY[0] - 5, x + 4, pg.slatsY[1] + 5], top, 0.17, false, 0); else slat('timber', [x - (pg.rafter || 4), pg.slatsY[0], x + (pg.rafter || 4), pg.slatsY[1] + 5], top, pg.rafterH || 0.17, true, pg.cut || 0.07); }
     }
     if (pg.fascia) B('timber', pg.fascia, top - 0.05, top + 0.12, {});
     for (const p of pg.posts || []) B('timberV', [p[0] - 7, p[1] - 7, p[0] + 7, p[1] + 7], 0, top - 0.17, { collide: 'post' });
@@ -583,17 +584,37 @@ export function buildLayout() {
     for (const [X, Y] of [[7360, -770], [7295, -880], [7355, -990], [7300, -1090], [7350, -1250]]) { rosette(X, Y, 0.05, 16, 0.65, 0.09, 'c:#7c9a72'); }
   }
   function shelter() {
-    const X0 = 6340, X1 = 6580, Y0 = -520, Y1 = -325;
-    B({ t: 'stonecap', b: 'rubble', s: 'rubble' }, [X0, Y0, X1, Y1], 0, 0.42, { collide: 'stair', walk: 'platform' });
-    B({ t: 'stonecap', b: 'rubble', s: 'rubble' }, [X1, Y0 + 40, X1 + 50, Y1 - 60], 0, 0.2, { collide: 'stair', walk: 'step' }); B({ t: 'stonecap', b: 'rubble', s: 'rubble' }, [X1, Y0 + 70, X1 + 25, Y1 - 90], 0, 0.3, { collide: 'stair', walk: 'step' });
-    B('rubble', [X0, Y1 - 10, X1, Y1 + 10], 0.42, 2.8, { collide: 'wall' }); B('rubble', [X0 - 10, Y0, X0 + 10, Y1], 0.42, 2.6, { collide: 'wall' });
-    for (const [x, y] of [[X0 + 8, Y0 + 8], [X1 - 8, Y0 + 8], [X1 - 8, Y1 - 12]]) B('timberV', [x - 5, y - 5, x + 5, y + 5], 0.42, 2.7, { collide: 'post' });
-    B('reed', [X0 - 15, Y0 - 15, X1 + 15, Y1 + 5], 2.7, 2.8, {}); for (let x = X0; x <= X1; x += 40) B('timber', [x - 3, Y0 - 12, x + 3, Y1 + 4], 2.62, 2.7, {});
-    for (const [x, y] of [[X0 + 70, Y0 + 20], [X1 - 70, Y0 + 20]]) { prims.push({ kind: 'cyl', axis: 'y', x: px(x), z: pz(y), y: 2.45, r: 0.003, h: 0.35, mat: 'dark', seg: 4, cast: false }); prims.push({ kind: 'sphere', x: px(x), z: pz(y), y: 2.15, r: 0.12, mat: 'c:#c8a870', squash: 1.2 }); }
-    B({ c: '#3b3631' }, [X0 + 20, Y1 - 60, X0 + 130, Y1 - 12], 0.42, 0.85, { collide: 'furn' }); B({ c: '#3b3631' }, [X0 + 150, Y0 + 15, X0 + 200, Y0 + 55], 0.42, 0.62, { collide: 'furn' });   // rattan sofa and table
-    B({ c: '#9c7a4a' }, [X0 + 6, Y0 + 30, X0 + 9, Y0 + 110], 1.0, 2.2, { cast: false });                                                       // framed mirror
-    for (const [x, y, r] of [[6320, -540, 0.5], [6300, -520, 0.4]]) blobAt(x, y, 0.9, r, 'foliage');
-    for (let i = 0; i < 4; i++) B('stonecap', [6590 + i * 45, -470 - (i % 2) * 20, 6625 + i * 45, -440 - (i % 2) * 20], -0.03, 0.01, { cast: false });   // stepping stones to the house
+    // north-west corner: a raised rough-stone platform with curved steps, dark red-brown timber posts and beams, a sloping cane roof,
+    // tall stone walls behind and on the left that meet at an angle, a wicker lamp, white bougainvillea on the right post, a small
+    // pomegranate on the left, and a dark timber deck between it and the house
+    const X0 = 6340, X1 = 6580, Y0 = -520, Y1 = -325, xc = (X0 + X1) / 2, ST = { t: 'rubble', b: 'rubble', s: 'rubble' };
+    B(ST, [X0, Y0, X1, Y1], 0, 0.42, { collide: 'stair', walk: 'platform' });
+    // two curved steps in front: round drums for the look, flat rectangles inside them to walk on
+    for (const [r, h, hw] of [[1.5, 0.15, 105], [1.05, 0.3, 75]]) {
+      prims.push({ kind: 'cyl', axis: 'y', x: px(xc + 30), z: pz(Y0), y: h / 2, r, h, mat: 'rubble', seg: 20 });
+      walk.push({ x0: px(xc + 30 - hw), x1: px(xc + 30 + hw), z0: pz(Y0), z1: pz(Y0 - hw), top: h, kind: 'step' });
+    }
+    // walls: the back wall (taller on the left, stepping down to the right) and the left wall, slightly splayed so the two meet at an angle
+    B('rubble', [X0 - 20, Y1 - 10, X0 + 110, Y1 + 10], 0.42, 3.5, { collide: 'wall' }); B('rubble', [X0 + 110, Y1 - 10, X1 + 30, Y1 + 10], 0.42, 2.7, { collide: 'wall' });
+    segBox('rubble', [X0 + 4, Y1], [X0 - 34, Y0 + 40], 20, 0.42, 3.0, { collide: 'wall' });
+    // posts and beams in dark red-brown timber: two at the front, the back ones sit in the walls
+    for (const [x, y] of [[X0 + 14, Y0 + 12], [X1 - 14, Y0 + 12]]) B('timberV', [x - 5, y - 5, x + 5, y + 5], 0.42, 2.62, { collide: 'post' });
+    for (const x of [X0 + 20, X1 - 20]) B('timberV', [x - 5, Y1 - 24, x + 5, Y1 - 14], 0.42, 3.05, {});
+    const zF = pz(Y0 + 6), zB = pz(Y1 - 8), xl = px(X0 - 5), xr = px(X1 + 8);
+    prims.push({ kind: 'beam', a: [xl, 2.6, zF], b: [xr, 2.6, zF], w: 0.1, h: 0.2, mat: 'timberV' });                    // front beam
+    prims.push({ kind: 'beam', a: [xl, 3.05, zB], b: [xr, 3.05, zB], w: 0.1, h: 0.2, mat: 'timberV' });                   // back beam
+    for (let i = 0; i <= 5; i++) { const x = xl + (xr - xl) * i / 5; prims.push({ kind: 'beam', a: [x, 2.52, zF + 0.1], b: [x, 2.97, zB - 0.1], w: 0.07, h: 0.12, mat: 'timberV' }); }   // rafters slope up to the back
+    prims.push({ kind: 'beam', a: [(xl + xr) / 2, 2.7, zF + 0.25], b: [(xl + xr) / 2, 3.17, zB - 0.05], w: (xr - xl) + 0.5, h: 0.07, mat: 'reed' });   // the sloping cane roof
+    // wicker lamp, a small pendant
+    prims.push({ kind: 'cyl', axis: 'y', x: px(xc - 20), z: pz(Y1 - 45), y: 2.7, r: 0.004, h: 0.5, mat: 'dark', seg: 4, cast: false });
+    prims.push({ kind: 'sphere', x: px(xc - 20), z: pz(Y1 - 45), y: 2.38, r: 0.17, mat: 'c:#b78a4f', squash: 1.25, cast: false }); named['shelter.lamp'] = { kind: 'light', x: px(xc - 20), y: 2.38, z: pz(Y1 - 45), on: false };
+    // planting: white bougainvillea up the right post, a small pomegranate (with two fruit) on the left
+    vine(X1 - 14, Y0 + 12, 2.6, 0.45, 150, ['c:#4a7a44', 'c:#5b8a4c', 'c:#e9ecdc'], 'c:#f4f4ea');
+    { const x = px(X0 - 45), z = pz(Y0 - 35); beam([x, 0, z], [x + 0.05, 1.2, z], 0.06, 0.06, 'bark');
+      for (const [dx, dy, dz, r] of [[0, 1.5, 0, 0.5], [0.3, 1.2, 0.15, 0.38], [-0.3, 1.25, -0.1, 0.36], [0.05, 1.85, 0.05, 0.3]]) prims.push({ kind: 'sphere', x: x + dx, z: z + dz, y: dy, r, mat: 'c:#5f9050', squash: 0.8 });
+      for (const [dx, dy, dz] of [[0.28, 1.32, 0.42], [-0.35, 1.1, 0.2]]) prims.push({ kind: 'sphere', x: x + dx, z: z + dz, y: dy, r: 0.06, mat: 'c:#b8322b', squash: 1 }); }
+    // the dark timber deck between the shelter and the house
+    B('deck', [X1 + 30, Y0 - 60, X1 + 170, Y1 + 20], -0.0, 0.05, { walk: 'deck', cast: false });
   }
   function garden() {
     // stepping stones across the west lawn
@@ -625,6 +646,10 @@ export function buildLayout() {
     for (const [X, Y] of [[8068, -1545], [8160, -1545]]) { prims.push({ kind: 'cyl', axis: 'y', x: px(X), z: pz(Y), y: -3.4 + 0.25, r: 0.27, h: 0.5, mat: 'c:#efe6d0', seg: 14 }); blobAt(X, Y, -3.4 + 0.8, 0.3, 'c:#4a7a44', 0.9); }
   }
   function entranceFx() { B('dark', [7611, -648, 7617, -620], 2.32, 2.48, {}); B('lamp', [7612, -645, 7617, -623], 2.35, 2.45, { cast: false }); }
+  function neFx() {   // the NE bedroom's pergola: bougainvillea over the east end, and a dark downpipe beside the slider
+    B('dark', [8074, -321, 8082, -313], 0, 2.8, { cast: false });
+    vine(8066, -440, 3.2, 0.45, 90, ['c:#4a7a44', 'c:#5b8a4c', 'c:#3f6e3c'], 'c:#f4f4ea'); vine(8070, -400, 2.7, 0.3, 24, ['c:#4a7a44', 'c:#c43d78'], 'c:#c43d78');
+  }
   function carportFx() {
     const s = D.SITE.carport.slab, bay = L.bay, x1 = s[2];
     // the lawn carries on over the garage: a slab with grass on top and cream render below
@@ -660,7 +685,7 @@ export function buildLayout() {
     prims.push({ kind: 'cone', x: px(6990), z: pz(-1650), y: 2.2, r0: 0.04, r1: 1.2, h: 0.4, mat: 'c:#f1e8d2', seg: 12 }); prims.push({ kind: 'cyl', axis: 'y', x: px(6990), z: pz(-1650), y: 1.0, r: 0.025, h: 2.0, mat: 'dark', seg: 6 });  // cream parasol
   }
   function sideTable(f) { prims.push({ kind: 'cyl', axis: 'y', x: px(f.x), z: pz(f.y), y: 0.3, r: 0.22, h: 0.6, mat: 'c:#c9a56a', seg: 14 }); colliders.push({ cx: px(f.x), cz: pz(f.y), hx: 0.22, hz: 0.22, rot: 0, y0: 0, y1: 1.1, kind: 'furn' }); }
-  const dispatch = { entranceFx, sideTable, niche, livingExtras, courtyard, slot, shelter, garden, carportFx, poolFx, towel, crate, books, lantern, bench, cat, fruit, bed, wardrobe, sofaL, tv, fireplace, table, kitchen, bath, lounger, roundTable, tree, plant, pendant, floorLamp };
+  const dispatch = { neFx, entranceFx, sideTable, niche, livingExtras, courtyard, slot, shelter, garden, carportFx, poolFx, towel, crate, books, lantern, bench, cat, fruit, bed, wardrobe, sofaL, tv, fireplace, table, kitchen, bath, lounger, roundTable, tree, plant, pendant, floorLamp };
   const furnStart = boxes.length;
   for (const f of D.FURNITURE) {
     if (f.type === 'box') B(f.mat.startsWith('#') ? mat(f.mat) : f.mat, f.rect, f.z0, f.z1, { collide: f.collide ? 'furn' : undefined });
@@ -672,6 +697,8 @@ export function buildLayout() {
   // ---- the gable end walls and the north lintel are added by the builder from the gable prim ----
 
   // ---- terrain height ---------------------------------------------------------------------------
+  // walls along the roads: tall colliders, so nobody can walk off the road or onto the neighbours' land
+  for (const [x0, z0, x1, z1] of S.ROAD_WALLS) colliders.push({ cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, rot: 0, y0: -60, y1: 60, kind: 'site' });
   const bayRects = D.SITE.bay.floor;
   const water = D.SITE.pool.water;
   const stairBox = [D.OUTSIDE_STAIR.x0, D.OUTSIDE_STAIR.yBottom, D.OUTSIDE_STAIR.x1, D.OUTSIDE_STAIR.yBottom + 500];
@@ -679,6 +706,7 @@ export function buildLayout() {
     const X = planX(x), Y = planY(z);
     if (bayRects.some((r) => X >= r[0] && X <= r[2] && Y >= r[1] && Y <= r[3])) return D.SITE.bay.z;
     if (X >= water[0] && X <= water[2] && Y >= water[1] && Y <= water[3]) return -L.pool.depth;
+    const r = S.roadY(x, z); if (r != null) return r;
     return 0;
   }
 

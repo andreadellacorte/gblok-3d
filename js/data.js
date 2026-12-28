@@ -207,7 +207,6 @@ export const SITE = {
     // the side road east of it: low rubble walls with caps
     { rect: [8171, -1565, 8700, -1515], z0: -3.4, z1: 0.0, cap: true },   // retains the neighbouring plot above
     { rect: [8051, -2190, 8700, -2170], z0: -3.4, z1: -2.0, cap: true },
-    { rect: [8680, -2190, 8700, -1565], z0: -3.4, z1: -2.0, cap: true },
     { rect: [8131, -1290, 8171, -1240], z0: -3.4, z1: -0.7, cap: true },
     { rect: [8001, -1515, 8051, -975], z0: -3.4, z1: 0.3, rail: 1.1, railLine: true },
     { rect: [6172, -2170, 8051, -2151], z0: 0, z1: 0.4, rail: 1.1 },
@@ -239,7 +238,7 @@ export const SITE = {
     { id: 'south-first', slatsX: [7426, 7846], slatsY: [-1440, -1284], slatDir: 'y', step: 40, top: 3.19, fascia: [7426, -1440, 7846, -1426] },
     { id: 'east-first', slatsX: [7811, 7981], slatsY: [-1440, -600], slatDir: 'x', step: 42, top: 3.19, fascia: [7967, -1440, 7981, -600] },
     // the NE bedroom's own pergola, with posts at the front
-    { id: 'ne-bedroom', slatsX: [7780, 8020], slatsY: [-480, -319], slatDir: 'y', step: 40, top: 2.85, fascia: [7780, -494, 8020, -480], posts: [[7790, -475], [8010, -475]] },
+    { id: 'ne-bedroom', slatsX: [7780, 8020], slatsY: [-480, -319], slatDir: 'y', step: 48, top: 2.85, rafter: 6, rafterH: 0.2, cut: 0.13, fascia: [7780, -494, 8020, -480], posts: [[7790, -475], [8010, -475]] },
   ],
 };
 
@@ -254,7 +253,7 @@ export const FURNITURE = [
   { type: 'tv', rect: [6806, -1130, 6856, -1000] },
   { type: 'bench', rect: [6806, -1290, 6850, -880], mat: 'travertine', zz: 0.38 },
   { type: 'niche', y0: -1262, y1: -1172 }, { type: 'niche', y0: -985, y1: -895 },
-  { type: 'livingExtras' }, { type: 'courtyard' }, { type: 'slot' }, { type: 'shelter' }, { type: 'garden' }, { type: 'carportFx' }, { type: 'entranceFx' }, { type: 'poolFx' },
+  { type: 'livingExtras' }, { type: 'courtyard' }, { type: 'slot' }, { type: 'shelter' }, { type: 'garden' }, { type: 'carportFx' }, { type: 'neFx' }, { type: 'entranceFx' }, { type: 'poolFx' },
   { type: 'fireplace', rect: [6806, -874, 6866, -744] },
   { type: 'table', x: 7035, y: -458, w: 90, l: 207, dir: 'y', chairs: [-67, 0, 67], chairSide: 40 },
   // kitchen, U-shaped along the north wall
@@ -323,7 +322,7 @@ export const SPOTS = [
 export const SPAWN = SPOTS[0];
 
 // Where the player may be at all: a box well outside the plot (last line of defence)
-export const WORLD_BOUNDS = { x0: 6000, x1: 8690, y0: -2190, y1: 650 };
+export const WORLD_BOUNDS = { x0: 6000, x1: 13950, y0: -7800, y1: 650 };   // out to the main road at the bottom of the site
 
 // Sun, sky, sea
 export const SKY = {

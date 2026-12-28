@@ -106,6 +106,7 @@ const makers = {
   kitchenbase(ctx, N) { ctx.fillStyle = '#b2a190'; ctx.fillRect(0, 0, N, N); },
   worktop(ctx, N) { ctx.fillStyle = '#e8dcc3'; ctx.fillRect(0, 0, N, N); },
 
+  cliff(ctx, N) { voronoi(ctx, N, { cells: 5, seed: 77, pal: ['#a39a84', '#8d8671', '#b3a98f', '#7f7866'], grey: ['#6d6a62', '#8a8780'], rust: ['#a07a58'], pRust: 0.08, pGrey: 0.35, joint: '#4f483c', jointW: 0.09, rim: 0.82 }); },
   rubble(ctx, N) { voronoi(ctx, N, { cells: 8, seed: 15, pal: ['#9d8a68', '#8e8672', '#b19a72', '#a28f6a', '#8c7f64'], grey: ['#7d7a70', '#6f6a60'], rust: ['#a4704f'], pRust: 0.03, pGrey: 0.3, joint: '#5e564a', jointW: 0.07, rim: 0.9 }); },
   travertine(ctx, N) { const r = rng(47); ctx.fillStyle = '#ecd9b6'; ctx.fillRect(0, 0, N, N); const cx = 4, cy = 3, sx = N / cx, sy = N / cy;
     for (let i = 0; i < cx; i++) for (let j = 0; j < cy; j++) { ctx.fillStyle = shade('#e8dcc3', 0.95 + r() * 0.08); ctx.fillRect(i * sx + 3, j * sy + 3, sx - 6, sy - 6);
@@ -135,7 +136,7 @@ const SPEC = {
   stone: [3.0, 1536, 1024], render: [3, 1024, 512], ceiling: [4, 64, 64], floor: [2.4, 1024, 512], tile: [1.2, 512, 256], timber: [1.0, 512, 256],
   deck: [1.6, 1024, 512], roofgrey: [1.5, 512, 256], grass: [3.0, 1024, 512], soil: [1.0, 512, 256], paving: [1.2, 1024, 512], asphalt: [2, 256, 128],
   concrete: [2, 256, 128], coping: [0.6, 128, 128], stonecap: [1.2, 512, 256], pooltile: [1.6, 512, 256], stairtop: [1, 64, 64], water: [4, 1024, 512],
-  sea: [60, 1024, 512], hill: [18, 1024, 512], woodlight: [0.8, 256, 128], wardrobe: [1, 64, 64], kitchenbase: [1, 64, 64], worktop: [1, 64, 64], glass: [2.2, 512, 256], rubble: [2.4, 1024, 512], travertine: [2.4, 1024, 512], oak: [0.8, 256, 128], capstone: [1, 64, 64], marble: [1, 128, 64], curtain: [0.6, 256, 128], zigzag: [1.6, 512, 256], carport: [1.2, 512, 256], lava: [1.5, 512, 256], pebbles: [1.5, 512, 256], reed: [1.2, 256, 128], doorwood: [1.2, 256, 128], plaque: [0.5, 256, 256], concreteform: [3, 512, 512], stoneblue: [1, 32, 32],
+  cliff: [7, 1024, 512], sea: [60, 1024, 512], hill: [18, 1024, 512], woodlight: [0.8, 256, 128], wardrobe: [1, 64, 64], kitchenbase: [1, 64, 64], worktop: [1, 64, 64], glass: [2.2, 512, 256], rubble: [2.4, 1024, 512], travertine: [2.4, 1024, 512], oak: [0.8, 256, 128], capstone: [1, 64, 64], marble: [1, 128, 64], curtain: [0.6, 256, 128], zigzag: [1.6, 512, 256], carport: [1.2, 512, 256], lava: [1.5, 512, 256], pebbles: [1.5, 512, 256], reed: [1.2, 256, 128], doorwood: [1.2, 256, 128], plaque: [0.5, 256, 256], concreteform: [3, 512, 512], stoneblue: [1, 32, 32],
 };
 
 export function makeTextures(renderer, quality = 'high') {
