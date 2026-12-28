@@ -304,7 +304,8 @@ export function groundHeight(x, z) { // world metres -> metres; 0 inside the plo
   // gentle bumps farther out
   const far = Math.min(1, Math.max(dn, dwest, deast, dsouth) / 30);
   h += (Math.sin(x * 0.11) * Math.cos(z * 0.09) + Math.sin(x * 0.037 + z * 0.05)) * 0.9 * far;
-  if (X > 8171 && Y < -1475) { const t = smooth(8221, 10200, X); h = forecourtZ(Y) * (1 - t) + h * t; }   // the neighbouring lower plot east of the road forecourt
+  if (Y < -2170 && X > 7100) { const w = smooth(7100, 7451, X) * (1 - smooth(8700, 10200, X)); h = D.LEVELS.bay * w + h * (1 - w); }   // the land south of the garage is at road level
+  if (X > 8171 && Y < -1475) { const t = smooth(8700, 10200, X); h = D.LEVELS.bay * (1 - t) + h * t; }   // the lower plots east of the side road
   return Math.max(-60, Math.min(60, h)) - 0.03;
 }
 function hash(i, j) { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -318,7 +319,8 @@ function buildTerrain(mats) {
     const x = xs[i], z = zs[j];
     const inside = inPoly(D.SITE.plot, planX(x), planY(z));
     const apr = D.SITE.apron, aX = planX(x), aY = planY(z), inApron = aX > apr[0] && aX < apr[2] && aY > apr[1] && aY < apr[3];
-    let y = inApron ? forecourtZ(aY) - 0.2 : inside ? -0.12 : groundHeight(x, z);   // under the forecourt floor, so the terrain closes up against its walls
+    const inRoad = aX > 8171 && aX < 8700 && aY < -1475 && aY > -2190;
+    let y = inApron || inRoad ? D.LEVELS.bay - 0.2 : inside ? -0.12 : groundHeight(x, z);   // under the forecourt floor, so the terrain closes up against its walls
     pos.push(x, y, z); uv.push(x, z);
     const n = hash(i, j), hgt = Math.max(0, y);
     // dry Aegean hillside: olive-green and straw, darker higher up
@@ -351,11 +353,8 @@ function plotGround(mats) {
   D.SITE.plot.forEach(([X, Y], i) => { const x = px(X), z = pz(Y); if (i) shape.lineTo(x, -z); else shape.moveTo(x, -z); });
   const hole = (r) => { const h = new THREE.Path(); const p = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]]; p.forEach(([X, Y], i) => { const x = px(X), z = pz(Y); if (i) h.lineTo(x, -z); else h.moveTo(x, -z); }); return h; };
   shape.holes.push(hole(D.SITE.pool.coping));
-  for (const r of D.SITE.bay.floor) shape.holes.push(hole([r[0] - 0, r[1], r[2], r[3]]));
-  // merge both bay rectangles into one hole: the first covers x 7501..8171, the second the stair foot
-  shape.holes.pop();
-  shape.holes.push(hole([7501, -2170, 8171, -1515]));
-  shape.holes.push(hole([8051, -1515, 8171, -1475]));
+  shape.holes.push(hole([8051, -2170, 8221, -1515]));        // the side road
+  shape.holes.push(hole([8051, -1515, 8171, -1000]));        // the stair
   const g = new THREE.ShapeGeometry(shape);
   g.rotateX(-Math.PI / 2);                                  // shape (x,-z) -> world (x, z)
   g.setAttribute('color', new THREE.Float32BufferAttribute(new Array(g.attributes.position.count * 3).fill(1), 3));
@@ -434,6 +433,9 @@ export function buildScene({ layout, renderer, quality = 'high', shadowSize = 20
   water.renderOrder = 2; scene.add(water);
 
   scene.add(plotGround(mats));
+  { // a plane of earth under the garage, road and stair: anything that looks down through a gap sees soil, never sky or sea
+    const e = new THREE.Mesh(setId(new THREE.PlaneGeometry(26, 18), idOf('earth')), mats.toon({ color: '#6d5c47', noAO: true, vertexColors: false }));
+    e.rotation.x = -Math.PI / 2; e.position.set(px(7900), -3.46, pz(-1750)); scene.add(e); }
   scene.add(buildTerrain(mats));
 
   // sea: flat tones and white strokes

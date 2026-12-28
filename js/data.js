@@ -200,15 +200,17 @@ export const SITE = {
   // rectangular stone walls (garden retaining walls, 50 thick as drawn)
   stoneWalls: [
     { rect: [8171, -1515, 8221, 591], z0: -3.4, z1: 0.9, cap: true },
-    // the road side is open: a cream retaining wall on the west, low rubble walls stepping down on the east
-    { rect: [7451, -2900, 7501, -1515], z0: -3.4, z1: -0.0, mat: 'carport' },
-    { rect: [8171, -1900, 8221, -1515], z0: -3.4, z1: -2.1, cap: true },
-    { rect: [8171, -2300, 8221, -1900], z0: -3.4, z1: -1.7, cap: true },
-    { rect: [8171, -2900, 8221, -2300], z0: -3.4, z1: -1.2, cap: true },
-    { rect: [7451, -2920, 8221, -2900], z0: -3.4, z1: -0.6, mat: 'carport' },
+    // the garage sits under the garden's south-east corner and opens to the EAST, onto the side road
+    { rect: [7451, -2151, 7501, -1515], z0: -3.4, z1: -0.35, mat: 'carport' },
+    { rect: [7451, -1565, 8051, -1515], z0: -3.4, z1: -0.35, mat: 'carport' },
+    { rect: [7451, -2170, 8051, -2151], z0: -3.4, z1: -0.35, mat: 'carport' },
+    // the side road east of it: low rubble walls with caps
+    { rect: [8171, -1565, 8700, -1515], z0: -3.4, z1: 0.0, cap: true },   // retains the neighbouring plot above
+    { rect: [8051, -2190, 8700, -2170], z0: -3.4, z1: -2.0, cap: true },
+    { rect: [8680, -2190, 8700, -1565], z0: -3.4, z1: -2.0, cap: true },
     { rect: [8131, -1290, 8171, -1240], z0: -3.4, z1: -0.7, cap: true },
     { rect: [8001, -1515, 8051, -975], z0: -3.4, z1: 0.3, rail: 1.1, railLine: true },
-    { rect: [6172, -2170, 7451, -2151], z0: 0, z1: 0.4, rail: 1.1 },
+    { rect: [6172, -2170, 8051, -2151], z0: 0, z1: 0.4, rail: 1.1 },
     { rect: [6248, -1284, 6298, -319], z0: 0, z1: 0.9 },
     { rect: [6136, -319, 6635, -269], z0: 0, z1: 0.9 },
     { rect: [6168, -1334, 6298, -1284], z0: 0, z1: 0.9 },
@@ -221,13 +223,13 @@ export const SITE = {
   deck: [[6756, -1711, 7276, -1334], [6200, -2151, 6436, -1711], [6580, -500, 6756, -430], [7611, -704, 8171, -564], [7791, -564, 8171, -319], [8051, -975, 8171, -704], [7436, -1440, 7846, -1284], [7815, -1284, 7875, -704]],
   paving: [],
   pool: { coping: [6436, -2151, 7276, -1711], water: [6456, -2131, 7256, -1731] },
-  bay: { floor: [[7501, -2900, 8171, -1515], [8051, -1515, 8171, -1475], [7501, -1515, 8001, -1290]], z: LEVELS.bay },
-  forecourt: { x0: 7501, x1: 8171, yFront: -1515, yRamp0: -1700, yRamp1: -2700, yEnd: -2900, zTop: -1.0 },   // the road rises gently away from the carport [E]
-  apron: [7451, -2920, 8221, -1515],
-  carport: { slab: [7451, -1515, 8051, -1284], opening: [7520, 8001] },
+  bay: { floor: [[7501, -2151, 8051, -1565], [8051, -2170, 8700, -1515], [8051, -1515, 8171, -1475]], z: LEVELS.bay },   // the garage floor and the side road
+  forecourt: { x0: 8051, x1: 8700, y0: -2170, y1: -1515 },
+  apron: [7451, -2190, 8700, -1515],
+  carport: { slab: [7451, -2170, 8051, -1515] },
   plot: [[6128, -150], [7229, 499], [7917, 591], [8221, 591], [8221, -2170], [6172, -2170], [6140, -319]],  // grass outline
   courtyard: { garden: [7256, -554, 7406, -319], top: 0.12 },
-  cars: [ { x: 7736, y: -1400, rot: 0, color: '#d8dadd' }, { x: 7736, y: -1800, rot: 0, color: '#3a4a5e' } ],
+  cars: [ { x: 7736, y: -1712, rot: 0, color: '#d8dadd' }, { x: 7736, y: -1954, rot: 0, color: '#3a4a5e' } ],
   pergolas: [
     // living wing: gable-shaped timber frame, two thick posts at the front corners, rafters along the roof line
     { id: 'south-living', type: 'gable', x0: 6756, x1: 7276, yWall: -1334, yFront: -1520, post: 22, postH: 2.55, eave: 2.95, ridge: 3.75, step: 40 },
@@ -316,12 +318,12 @@ export const SPOTS = [
   { id: 'first', label: 'First floor hall', x: 7490, y: -420, yaw: 180, z: F },
   { id: 'first-bedroom', label: 'First-floor bedroom', x: 7480, y: -940, yaw: 180, z: F },
   { id: 'pool', label: 'Pool', x: 6850, y: -1620, yaw: 180, z: 0 },
-  { id: 'parking', label: 'Parking bay', x: 7800, y: -2000, yaw: 90, z: LEVELS.bay },
+  { id: 'parking', label: 'Garage and side road', x: 8300, y: -1850, yaw: 90, z: LEVELS.bay },
 ];
 export const SPAWN = SPOTS[0];
 
 // Where the player may be at all: a box well outside the plot (last line of defence)
-export const WORLD_BOUNDS = { x0: 6000, x1: 8300, y0: -2900, y1: 650 };
+export const WORLD_BOUNDS = { x0: 6000, x1: 8690, y0: -2190, y1: 650 };
 
 // Sun, sky, sea
 export const SKY = {

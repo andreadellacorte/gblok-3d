@@ -9,7 +9,7 @@ export const planX = (x) => x * 100 + D.ORIGIN.x;
 export const planY = (z) => -z * 100 + D.ORIGIN.y;
 
 // height of the road forecourt in front of the carport: flat, then rising gently (stepped in 20 cm slices)
-export function forecourtZ(Y) { const f = D.SITE.forecourt, b = D.LEVELS.bay; if (Y >= f.yRamp0) return b; if (Y <= f.yRamp1) return f.zTop; return b + (f.zTop - b) * ((f.yRamp0 - Y) / (f.yRamp0 - f.yRamp1)); }
+export function forecourtZ() { return D.LEVELS.bay; }   // the side road is flat
 export function buildLayout() {
   const boxes = [];      // {cx,cy,cz,sx,sy,sz,ry,mat,cast,recv}
   const glass = [];      // same shape
@@ -294,12 +294,8 @@ export function buildLayout() {
   }
   for (const r of D.SITE.deck) B({ t: 'deck', b: 'concrete', s: 'timber' }, r, -0.14, L.deck, {});
   for (const r of D.SITE.paving) B({ t: 'paving', b: 'concrete', s: 'stone' }, r, -0.14, -0.01, {});
-  { // bay floor
-    const fc = D.SITE.forecourt, zz = { t: 'zigzag', b: 'concrete', s: 'concrete' };
-    B(zz, [fc.x0, fc.yRamp0, fc.x1, fc.yFront], D.SITE.bay.z - 0.3, D.SITE.bay.z, {});
-    for (let y = fc.yRamp0; y > fc.yRamp1; y -= 20) { const top = forecourtZ(y - 20); B(zz, [fc.x0, y - 20, fc.x1, y], D.SITE.bay.z - 0.3, top, { walk: 'forecourt' }); }
-    B(zz, [fc.x0, fc.yEnd, fc.x1, fc.yRamp1], D.SITE.bay.z - 0.3, fc.zTop, { walk: 'forecourt' });
-    B(zz, [8051, -1515, 8171, -1475], D.SITE.bay.z - 0.3, D.SITE.bay.z, {}); B(zz, [7501, -1515, 8001, -1290], D.SITE.bay.z - 0.3, D.SITE.bay.z, {});
+  { // garage floor and side road, dark blue-grey zigzag pavers
+    for (const r of D.SITE.bay.floor) B({ t: 'zigzag', b: 'concrete', s: 'concrete' }, r, D.SITE.bay.z - 0.3, D.SITE.bay.z, {});
   }
   { // courtyard garden bed
     const c = D.SITE.courtyard;
@@ -361,7 +357,7 @@ export function buildLayout() {
   // cars
   for (const c of D.SITE.cars) car(c);
   function car(c) {
-    const lx = 2.25, lz = 0.9, x = px(c.x), z = pz(c.y), y0 = forecourtZ(c.y);
+    const lx = 2.25, lz = 0.9, x = px(c.x), z = pz(c.y), y0 = D.LEVELS.bay;
     boxW({ c: c.color }, x - lx, x + lx, y0 + 0.25, y0 + 0.75, z - lz, z + lz, { collide: 'car' });
     boxW({ c: c.color }, x - 0.55, x + 1.35, y0 + 0.75, y0 + 1.0, z - 0.8, z + 0.8, {});
     boxW('glass', x - 0.6, x + 1.4, y0 + 0.78, y0 + 1.38, z - 0.78, z + 0.78, { glass: true, cast: false });
@@ -613,7 +609,7 @@ export function buildLayout() {
     // banana plants, yucca, shrubs, climbers and low garden spots
     for (const [X, Y, h] of [[6300, -1200, 1.6], [6290, -900, 1.4], [6330, -860, 1.2]]) { beam([px(X), 0, pz(Y)], [px(X), 1.0 * h, pz(Y)], 0.08, 0.08, 'c:#7a8a50'); rosette(X, Y, 0.9 * h, 12, 1.3 * h, 0.22, 'c:#5c9a4c'); }
     for (const [X, Y] of [[8130, -600], [8120, -520], [7440, -1530], [8000, -1280]]) rosette(X, Y, 0.1, 26, 1.2, 0.06, 'c:#5a8a48');
-    for (let X = 7500; X <= 8000; X += 85) blobAt(X, -1536, 0.17, 0.24, 'c:#4f7f4a', 0.9);                          // clipped round bushes along the south railing
+                              // clipped round bushes along the south railing
     for (let X = 6800; X <= 7300; X += 90) blobAt(X, -2128, 0.2, 0.34, 'c:#4f7f4a', 0.9);
     vine(7300, -1345, 3.6, 0.55, 330);                                                                   // loose leafy climber in the corner
     vine(7900, -420, 3.0, 1.1, 330, ['c:#4a7a44', 'c:#5b8a4c', 'c:#e9ecdc'], 'c:#f2f2e8'); vine(7990, -420, 2.9, 0.5, 60, ['c:#c43d78', 'c:#4a7a44']);   // white bougainvillea (some magenta behind)
@@ -622,32 +618,30 @@ export function buildLayout() {
     for (const [X, Y] of [[7250, -1700], [6470, -1700]]) rosette(X, Y, 0.3, 24, 1.1, 0.055, 'c:#4f8a55');
     plant({ x: 8150, y: -600, h: 1.5 });
     // dark metal railing along the south edge of the garden, on the stone wall
-    for (let X = 6200; X <= 7440; X += 12) B('metal', [X, -2162, X + 1.4, -2160], 0.0, 1.0, { cast: false });
-    B('metal', [6200, -2163, 7450, -2159], 0.95, 1.0, {});
+    for (let X = 6200; X <= 8045; X += 12) B('metal', [X, -2162, X + 1.4, -2160], 0.0, 1.0, { cast: false });
+    B('metal', [6200, -2163, 8050, -2159], 0.95, 1.0, {});
     // the plaque and planters at the foot of the outside stair
     B('doorwood', [8118, -1510, 8128, -1508], -2.7, -2.0, { cast: false }); B('plaque', [8118.5, -1510.5, 8127.5, -1509.5], -2.65, -2.05, { cast: false }); B('dark', [8122, -1510, 8124, -1508], -3.4, -2.7, {});
-    for (const [X, Y] of [[8040, -1500], [8165, -1495]]) { prims.push({ kind: 'cyl', axis: 'y', x: px(X), z: pz(Y), y: -3.4 + 0.25, r: 0.27, h: 0.5, mat: 'c:#efe6d0', seg: 14 }); blobAt(X, Y, -3.4 + 0.8, 0.3, 'c:#4a7a44', 0.9); }
+    for (const [X, Y] of [[8068, -1545], [8160, -1545]]) { prims.push({ kind: 'cyl', axis: 'y', x: px(X), z: pz(Y), y: -3.4 + 0.25, r: 0.27, h: 0.5, mat: 'c:#efe6d0', seg: 14 }); blobAt(X, Y, -3.4 + 0.8, 0.3, 'c:#4a7a44', 0.9); }
   }
   function entranceFx() { B('dark', [7611, -648, 7617, -620], 2.32, 2.48, {}); B('lamp', [7612, -645, 7617, -623], 2.35, 2.45, { cast: false }); }
   function carportFx() {
-    const c = D.SITE.carport, s = c.slab, [o0, o1] = c.opening, bay = L.bay;
-    // the lawn carries on over the cars: a slab with grass on top and cream render below
-    B({ t: 'grass', b: 'carport', s: 'carport' }, [s[0], s[1], s[2], s[3]], -0.35, -0.001, { walk: 'lawn' });
-    B('carport', [s[0], s[1], o0, s[1] + 20], bay, 0, { collide: 'wall' });                      // cream pier at the left edge of the opening
-    B('carport', [o0, s[1], o1, s[1] + 20], -0.8, 0, { collide: 'wall' });                        // shallow beam across the front
-    B('capstone', [s[0] - 2, s[1] - 3, s[2] + 2, s[1] + 22], 0.0, 0.05, {});                   // pale stone coping with the railing on top
-    B('carport', [o0 - 1, s[3] - 12, o1, s[3]], bay, -0.35, {});                                  // plain back wall
-    B('carport', [s[0], s[1], s[0] + 50, s[3]], bay, -0.35, { collide: 'wall' });                 // left side wall (the pier continues back)
-    B('carport', [o1, s[1], s[2], s[1] + 20], bay, 0, {});                                        // the front beam meets the stair wall
-    B('carport', [o1 - 12, s[1] + 20, o1, s[3]], bay, -0.35, { collide: 'wall' });                // right side wall, ends against the rubble pillar
-    for (const zz of [bay + 1.0, bay + 1.25]) B('black', [o1 - 12.5, s[3] - 100, o1 - 12, s[3] - 92], zz, zz + 0.1, { cast: false });   // two small sockets
-    for (let X = 7455; X <= 8050; X += 12) B('metal', [X, s[1] + 1, X + 1.4, s[1] + 3], 0.0, 1.0, { cast: false });
-    B('metal', [7451, s[1] - 1, 8051, s[1] + 3], 0.96, 1.0, {});
-    colliders.push({ cx: px((7451 + 8051) / 2), cz: pz(s[1] + 1), hx: 3.05, hz: 0.04, rot: 0, y0: 0, y1: 1.1, kind: 'rail' });   // the railing along the lawn's front edge
-    for (let Y = -2151; Y <= s[1]; Y += 12) B('metal', [7452, Y, 7454, Y + 1.4], 0.0, 1.0, { cast: false });                     // and along the garden's edge above the road
-    B('metal', [7451, -2151, 7455, s[1]], 0.96, 1.0, {});
-    colliders.push({ cx: px(7453), cz: pz((-2151 + s[1]) / 2), hx: 0.04, hz: Math.abs(s[1] + 2151) / 200, rot: 0, y0: 0, y1: 1.1, kind: 'rail' });
-    prims.push({ kind: 'sphere', x: px(7736), z: pz((s[1] + s[3]) / 2), y: -0.45, r: 0.05, mat: 'lamp', squash: 1.2, cast: false });    // one bare bulb on the ceiling
+    const s = D.SITE.carport.slab, bay = L.bay, x1 = s[2];
+    // the lawn carries on over the garage: a slab with grass on top and cream render below
+    B({ t: 'grass', b: 'carport', s: 'carport' }, s, -0.35, -0.001, { walk: 'lawn' });
+    // the open east face: a cream pier at each end, a shallow beam across, pale stone coping and the railing on top
+    B('carport', [x1 - 20, -2170, x1, -2120], bay, 0, { collide: 'wall' });
+    B('carport', [x1 - 20, -1595, x1, -1515], bay, 0, { collide: 'wall' });
+    B('carport', [x1 - 20, -2120, x1, -1595], -0.8, 0, {});
+    B('capstone', [x1 - 22, -2172, x1 + 2, -1513], 0.0, 0.05, {});
+    for (let Y = -2168; Y <= -1516; Y += 12) B('metal', [x1 - 3, Y, x1 - 1.6, Y + 1.4], 0.05, 1.0, { cast: false });
+    B('metal', [x1 - 4, -2170, x1 - 0.5, -1515], 0.96, 1.0, {});
+    colliders.push({ cx: px(x1 - 2), cz: pz((-2170 - 1515) / 2), hx: 0.04, hz: Math.abs(-2170 + 1515) / 200, rot: 0, y0: 0, y1: 1.1, kind: 'rail' });
+    for (let X = 7455; X <= 8048; X += 12) B('metal', [X, -2169, X + 1.4, -2167], 0.05, 1.0, { cast: false });
+    B('metal', [7451, -2170, 8051, -2166], 0.96, 1.0, {});
+    for (const zz of [bay + 1.0, bay + 1.25]) B('black', [7900, -1566.5, 7908, -1565], zz, zz + 0.1, { cast: false });   // two small sockets on the north wall
+    prims.push({ kind: 'sphere', x: px(7776), z: pz(-1858), y: -0.45, r: 0.05, mat: 'lamp', squash: 1.2, cast: false });  // one bare bulb on the ceiling
+    for (let Y = -2100; Y <= -1620; Y += 85) blobAt(8030, Y, 0.17, 0.22, 'c:#4f7f4a', 0.9);                                // round clipped bushes behind the railing
     // the long stair: narrowing pillar part way up, step lights on the left edge, a metal gate at the top
     const O = D.OUTSIDE_STAIR;
     for (let i = 2; i <= O.count; i += 3) { const y = O.yBottom + (i - 1) * O.tread + 12; B('lamp', [O.x0 + 1, y, O.x0 + 4, y + 4], L.bay + i * O.rise, L.bay + i * O.rise + 0.09, { cast: false }); }
